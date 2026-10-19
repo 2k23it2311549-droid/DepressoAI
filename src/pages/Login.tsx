@@ -191,7 +191,7 @@ export const Login: React.FC = () => {
                   Password
                 </label>
                 {authMode === 'register' && (
-                  <span className="text-[11px] text-violet-400">Min. 12 characters</span>
+                  <span className="text-[11px] text-violet-400">Min. 4 characters</span>
                 )}
               </div>
               <div className="relative">
@@ -200,11 +200,11 @@ export const Login: React.FC = () => {
                   type="password"
                   required
                   autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                  minLength={authMode === 'register' ? 12 : 1}
+                  minLength={authMode === 'register' ? 4 : 1}
                   maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={authMode === 'register' ? '••••••••••••' : '••••••••'}
+                  placeholder={authMode === 'register' ? '••••••' : '••••••••'}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-violet-500 transition-colors placeholder:text-slate-600"
                 />
               </div>
@@ -239,7 +239,7 @@ export const Login: React.FC = () => {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => fillPresetAccount('demo@emotionvision.ai', 'Password123!')}
+                onClick={() => fillPresetAccount('demo@emotionvision.ai', 'Password12345!')}
                 className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group"
               >
                 <span className="font-semibold text-slate-200 block group-hover:text-teal-300">
@@ -252,7 +252,7 @@ export const Login: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => fillPresetAccount('alex.wellness@emotionvision.ai', 'Password123!')}
+                onClick={() => fillPresetAccount('alex.wellness@emotionvision.ai', 'Password12345!')}
                 className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group"
               >
                 <span className="font-semibold text-slate-200 block group-hover:text-violet-300">

@@ -187,8 +187,8 @@ const app = createServer(async (req, res) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
         return send(res, 400, { error: 'Enter a valid email address.' });
       }
-      if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
-        return send(res, 400, { error: 'Use a password between 12 and 128 characters.' });
+      if (typeof password !== 'string' || password.length < 4 || password.length > 128) {
+        return send(res, 400, { error: 'Use a password of at least 4 characters.' });
       }
       const salt = randomBytes(16).toString('hex');
       const passwordHash = (await scrypt(password, salt, 64)).toString('hex');
