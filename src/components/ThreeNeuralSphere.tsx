@@ -1,20 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
+export type NeuralColorTheme = 'violet' | 'teal' | 'emerald' | 'amber' | 'rose' | 'aurora';
+
 interface ThreeNeuralSphereProps {
   className?: string;
   variant?: 'hero' | 'companion' | 'ambient';
   interactive?: boolean;
-  colorTheme?: 'violet' | 'teal' | 'emerald' | 'amber' | 'rose';
+  colorTheme?: NeuralColorTheme;
   pulseSpeed?: number;
+  showStardust?: boolean;
 }
 
 export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
   className = 'w-full h-full',
   variant = 'hero',
   interactive = true,
-  colorTheme = 'violet',
+  colorTheme = 'aurora',
   pulseSpeed = 1,
+  showStardust = true,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webGlSupported, setWebGlSupported] = useState<boolean>(() => {
@@ -34,7 +38,7 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    // 2. Measure Container Bounds
+    // 1. Measure Container Bounds
     const getContainerSize = () => {
       const rect = container.getBoundingClientRect();
       const w = Math.max(120, Math.floor(rect.width || container.clientWidth || 280));
@@ -44,11 +48,10 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
 
     let { width, height } = getContainerSize();
 
-    // 3. Scene & Camera Setup
+    // 2. Scene & Camera Setup
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
 
-    // Responsive camera distance
     const isMobile = width < 640;
     if (variant === 'companion') {
       camera.position.z = isMobile ? 2.4 : 2.7;
@@ -58,7 +61,7 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       camera.position.z = isMobile ? 3.0 : 3.4;
     }
 
-    // 4. WebGL Renderer with mobile power optimization
+    // 3. WebGL Renderer
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -66,7 +69,6 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
         antialias: true,
         powerPreference: 'high-performance',
       });
-      // Cap pixel ratio at 2 to conserve mobile battery
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
 
@@ -82,13 +84,15 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       container.appendChild(canvas);
     } catch (e) {
       console.warn('ThreeNeuralSphere WebGLRenderer failed, using fallback:', e);
-      setWebGlSupported(false);
+      queueMicrotask(() => setWebGlSupported(false));
       return;
     }
 
-    // 5. Dynamic Theme Colors
+    // 4. Dynamic Theme Colors
     const getThemeColors = (theme: string) => {
       switch (theme) {
+        case 'aurora':
+          return { primary: 0x38bdf8, secondary: 0xc084fc, core: 0x2dd4bf };
         case 'teal':
           return { primary: 0x2dd4bf, secondary: 0x06b6d4, core: 0x14b8a6 };
         case 'emerald':
@@ -105,14 +109,14 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
 
     const colors = getThemeColors(colorTheme);
 
-    // 6. Neural Particle Sphere
-    const particleCount = variant === 'companion' ? 220 : variant === 'ambient' ? 160 : 360;
+    // 5. Neural Particle Core
+    const particleCount = variant === 'companion' ? 220 : variant === 'ambient' ? 160 : 380;
     const particleGeometry = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const originalPositions = new Float32Array(particleCount * 3);
     const particleColors = new Float32Array(particleCount * 3);
 
-    const radius = variant === 'companion' ? 1.05 : 1.3;
+    const radius = variant === 'companion' ? 1.05 : 1.32;
     const colorA = new THREE.Color(colors.primary);
     const colorB = new THREE.Color(colors.secondary);
     const colorCore = new THREE.Color(colors.core);
@@ -147,14 +151,14 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       size: variant === 'companion' ? 0.05 : 0.055,
       vertexColors: true,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
     });
 
     const pointCloud = new THREE.Points(particleGeometry, particleMaterial);
     scene.add(pointCloud);
 
-    // 7. Synaptic Connection Lines
+    // 6. Synaptic Connection Lines
     const lineIndices: number[] = [];
     const maxDist = variant === 'companion' ? 0.5 : 0.55;
 
@@ -180,24 +184,67 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
     const lineMaterial = new THREE.LineBasicMaterial({
       color: colorCore,
       transparent: true,
-      opacity: 0.25,
+      opacity: 0.28,
       blending: THREE.AdditiveBlending,
     });
 
     const lineSegments = new THREE.LineSegments(lineGeometry, lineMaterial);
     scene.add(lineSegments);
 
-    // 8. Glowing Inner Geometric Core
+    // 7. Glowing Inner Wireframe Core
     const coreGeometry = new THREE.IcosahedronGeometry(radius * 0.45, 1);
     const coreMaterial = new THREE.MeshBasicMaterial({
       color: colors.primary,
       wireframe: true,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.32,
       blending: THREE.AdditiveBlending,
     });
     const coreMesh = new THREE.Mesh(coreGeometry, coreMaterial);
     scene.add(coreMesh);
+
+    // 8. Outer Cosmic Stardust Layer
+    let stardustPoints: THREE.Points | null = null;
+    let stardustGeom: THREE.BufferGeometry | null = null;
+    let stardustMat: THREE.PointsMaterial | null = null;
+
+    if (showStardust && variant !== 'ambient') {
+      const starCount = variant === 'companion' ? 80 : 130;
+      stardustGeom = new THREE.BufferGeometry();
+      const starPos = new Float32Array(starCount * 3);
+      const starColors = new Float32Array(starCount * 3);
+
+      for (let i = 0; i < starCount; i++) {
+        const u = Math.random();
+        const v = Math.random();
+        const theta = u * 2.0 * Math.PI;
+        const phi = Math.acos(2.0 * v - 1.0);
+        const r = radius * (1.35 + Math.random() * 0.75);
+
+        starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+        starPos[i * 3 + 2] = r * Math.cos(phi);
+
+        const starC = Math.random() > 0.5 ? colorA : colorB;
+        starColors[i * 3] = starC.r;
+        starColors[i * 3 + 1] = starC.g;
+        starColors[i * 3 + 2] = starC.b;
+      }
+
+      stardustGeom.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      stardustGeom.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+
+      stardustMat = new THREE.PointsMaterial({
+        size: 0.038,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+      });
+
+      stardustPoints = new THREE.Points(stardustGeom, stardustMat);
+      scene.add(stardustPoints);
+    }
 
     // 9. Pointer & Touch Interaction
     let targetRotationX = 0;
@@ -210,8 +257,8 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       if (rect.width === 0 || rect.height === 0) return;
       const x = ((clientX - rect.left) / rect.width) * 2 - 1;
       const y = -(((clientY - rect.top) / rect.height) * 2 - 1);
-      targetRotationY = x * 1.1;
-      targetRotationX = -y * 1.1;
+      targetRotationY = x * 1.15;
+      targetRotationX = -y * 1.15;
     };
 
     const handlePointerMove = (e: PointerEvent) => {
@@ -239,7 +286,7 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       }, { passive: true });
     }
 
-    // 10. ResizeObserver for Mobile & Desktop view changes
+    // 10. ResizeObserver
     const handleResize = () => {
       if (!container || !renderer) return;
       const size = getContainerSize();
@@ -263,7 +310,7 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
     });
     resizeObserver.observe(container);
 
-    // 11. Main 60fps Animation Loop
+    // 11. 60fps Animation Loop
     let animationFrameId: number;
     const clock = new THREE.Clock();
 
@@ -272,7 +319,6 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
 
       const elapsedTime = clock.getElapsedTime() * pulseSpeed;
 
-      // Smooth lerp rotation towards touch/mouse input
       currentRotationX += (targetRotationX - currentRotationX) * 0.06;
       currentRotationY += (targetRotationY - currentRotationY) * 0.06;
 
@@ -288,7 +334,12 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       coreMesh.rotation.y = -baseRotY * 1.4 - currentRotationY;
       coreMesh.rotation.x = -baseRotX * 1.1 - currentRotationX;
 
-      // Harmonic wave breathing on particle positions
+      if (stardustPoints) {
+        stardustPoints.rotation.y = -baseRotY * 0.45;
+        stardustPoints.rotation.z = Math.sin(elapsedTime * 0.2) * 0.12;
+      }
+
+      // Harmonic breathing wave
       const posAttr = particleGeometry.attributes.position as THREE.BufferAttribute;
       const posArray = posAttr.array as Float32Array;
 
@@ -305,7 +356,6 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       }
       posAttr.needsUpdate = true;
 
-      // Core mesh pulse
       const coreScale = 1 + 0.09 * Math.sin(elapsedTime * 2.6);
       coreMesh.scale.set(coreScale, coreScale, coreScale);
 
@@ -316,7 +366,7 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
 
     animate();
 
-    // 12. Complete Cleanup
+    // 12. Cleanup
     return () => {
       cancelAnimationFrame(animationFrameId);
       resizeObserver.disconnect();
@@ -334,6 +384,9 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
       coreGeometry.dispose();
       coreMaterial.dispose();
 
+      if (stardustGeom) stardustGeom.dispose();
+      if (stardustMat) stardustMat.dispose();
+
       if (renderer) {
         renderer.dispose();
         if (renderer.domElement && renderer.domElement.parentElement) {
@@ -341,7 +394,7 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
         }
       }
     };
-  }, [variant, interactive, colorTheme, pulseSpeed, webGlSupported]);
+  }, [variant, interactive, colorTheme, pulseSpeed, showStardust, webGlSupported]);
 
   return (
     <div
@@ -352,7 +405,7 @@ export const ThreeNeuralSphere: React.FC<ThreeNeuralSphereProps> = ({
     >
       {/* Ambient gradient aura */}
       <div
-        className="absolute inset-0 bg-radial from-violet-500/15 via-transparent to-transparent pointer-events-none blur-xl"
+        className="absolute inset-0 bg-radial from-violet-500/20 via-teal-500/10 to-transparent pointer-events-none blur-2xl"
         aria-hidden="true"
       />
 

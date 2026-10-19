@@ -118,33 +118,39 @@ export function BreathingExercise() {
       <p className="text-xs text-slate-400 text-center max-w-xs">{selectedPattern.description}</p>
 
       {/* Breathing circle */}
-      <div className="relative flex items-center justify-center" style={{ width: 180, height: 180 }}>
+      <div className="relative flex items-center justify-center my-2" style={{ width: 190, height: 190 }}>
+        {/* Ambient aura glow */}
+        <div
+          className="absolute inset-0 rounded-full blur-2xl transition-all duration-1000 pointer-events-none"
+          style={{ background: `${circleColor}25` }}
+        />
         {/* Outer pulse ring */}
         <div
           className={`absolute inset-0 rounded-full transition-transform duration-1000 ${isBreathing ? 'animate-breathe-ring' : ''}`}
-          style={{ background: `${circleColor}20` }}
+          style={{ background: `${circleColor}18`, border: `1px solid ${circleColor}30` }}
         />
         {/* Middle ring */}
         <div
           className={`absolute rounded-full transition-all duration-1000 ${isBreathing ? 'animate-breathe' : ''}`}
           style={{
-            width: 130, height: 130,
-            background: `${circleColor}15`,
-            border: `2px solid ${circleColor}40`,
+            width: 136, height: 136,
+            background: `${circleColor}18`,
+            border: `2px solid ${circleColor}50`,
+            boxShadow: `0 0 25px ${circleColor}30`,
           }}
         />
         {/* Inner circle */}
         <div
-          className="flex flex-col items-center justify-center rounded-full transition-all duration-1000"
+          className="flex flex-col items-center justify-center rounded-full transition-all duration-1000 z-10"
           style={{
-            width: 100, height: 100,
-            background: `${circleColor}20`,
+            width: 104, height: 104,
+            background: `radial-gradient(circle, ${circleColor}35 0%, ${circleColor}15 100%)`,
             border: `2px solid ${circleColor}`,
-            boxShadow: `0 0 30px ${circleColor}40`,
+            boxShadow: `0 0 35px ${circleColor}60, inset 0 0 15px ${circleColor}35`,
           }}
         >
-          <Wind className="w-5 h-5 mb-1" style={{ color: circleColor }} />
-          {timeLeft > 0 && <span className="text-xl font-bold text-white">{timeLeft}</span>}
+          <Wind className="w-5 h-5 mb-1 animate-float-gentle" style={{ color: circleColor }} />
+          {timeLeft > 0 && <span className="text-xl font-extrabold text-white tracking-wider">{timeLeft}</span>}
         </div>
       </div>
 

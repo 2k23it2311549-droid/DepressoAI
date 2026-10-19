@@ -277,6 +277,45 @@ html.light .ambient-orb {
 .animate-slide-in-left { animation: slideInLeft 0.35s ease-out forwards; }
 .animate-float { animation: float 3s ease-in-out infinite; }
 .animate-spin-slow { animation: spin-slow 8s linear infinite; }
+.animate-float-gentle { animation: floatGentle 4s ease-in-out infinite; }
+
+@keyframes auroraShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes borderRotate {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+@keyframes floatGentle {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(1deg); }
+}
+
+.aurora-mesh {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(45, 212, 191, 0.16), rgba(244, 63, 94, 0.14), rgba(99, 102, 241, 0.22));
+  background-size: 300% 300%;
+  animation: auroraShift 12s ease infinite;
+}
+
+.text-gradient-aurora {
+  background: linear-gradient(135deg, #38bdf8 0%, #c084fc 35%, #f43f5e 70%, #2dd4bf 100%);
+  background-size: 250% 250%;
+  animation: auroraShift 8s ease infinite;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.glow-pill {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.glow-pill:hover {
+  transform: translateY(-2px) scale(1.04);
+}
 
 /* Staggered entrance animations */
 .stagger-1 { animation-delay: 0.05s; }

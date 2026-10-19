@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import {
@@ -13,10 +13,11 @@ import {
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
-import { ThreeNeuralSphere } from '../components/ThreeNeuralSphere';
+import { ThreeNeuralSphere, type NeuralColorTheme } from '../components/ThreeNeuralSphere';
 
 export const LandingPage: React.FC = () => {
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const [heroTheme, setHeroTheme] = useState<NeuralColorTheme>('aurora');
 
   useEffect(() => {
     if (!pageRef.current) return;
@@ -134,14 +135,14 @@ export const LandingPage: React.FC = () => {
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-gradient-to-tr from-violet-600/20 via-teal-500/15 to-transparent blur-[140px] pointer-events-none" />
 
         <div className="max-w-5xl mx-auto text-center relative z-10">
-          <div className="hero-badge inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-semibold uppercase tracking-wider mb-6 animate-pulse">
-            <Sparkles className="w-3.5 h-3.5 text-teal-400" />
+          <div className="hero-badge animate-float-gentle inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-semibold uppercase tracking-wider mb-6 shadow-lg shadow-violet-500/10">
+            <Sparkles className="w-3.5 h-3.5 text-teal-400 animate-spin-slow" />
             Empowering Emotional Self-Awareness & Wellbeing
           </div>
 
           <h1 className="hero-title text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-white mb-6 leading-tight">
             Understand Your Emotions.{' '}
-            <span className="bg-gradient-to-r from-teal-300 via-indigo-300 to-violet-400 bg-clip-text text-transparent">
+            <span className="text-gradient-aurora">
               Support Your Wellbeing.
             </span>
           </h1>
@@ -150,10 +151,10 @@ export const LandingPage: React.FC = () => {
             A private, empathetic AI companion combining real-time facial expression insights and reflective text sentiment analysis with personalized, actionable mindfulness routines.
           </p>
 
-          <div className="hero-cta flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
+          <div className="hero-cta flex flex-col sm:flex-row items-center justify-center gap-4 mb-8">
             <Link
               to="/dashboard"
-              className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-semibold text-base shadow-xl shadow-violet-600/30 transition-all flex items-center justify-center gap-2.5 group btn-glow touch-press"
+              className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-500 to-teal-400 hover:from-violet-500 hover:to-teal-300 text-white font-semibold text-base shadow-xl shadow-violet-600/35 transition-all flex items-center justify-center gap-2.5 group btn-glow touch-press"
             >
               <span>Start My Check-in</span>
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -167,12 +168,40 @@ export const LandingPage: React.FC = () => {
           </div>
 
           {/* Interactive 3D Emotion Sphere Stage */}
-          <div className="hero-3d-stage relative mx-auto mb-10 w-full max-w-[320px] sm:max-w-md h-[250px] sm:h-[280px] flex items-center justify-center">
-            <ThreeNeuralSphere variant="hero" colorTheme="violet" pulseSpeed={1.05} />
+          <div className="hero-3d-stage relative mx-auto mb-4 w-full max-w-[340px] sm:max-w-md h-[250px] sm:h-[290px] flex items-center justify-center">
+            <ThreeNeuralSphere variant="hero" colorTheme={heroTheme} pulseSpeed={1.05} showStardust={true} />
             <div className="absolute -bottom-2 px-3.5 py-1 rounded-full bg-slate-900/90 border border-slate-700/70 text-[11px] font-mono text-slate-300 flex items-center gap-2 backdrop-blur-md shadow-lg pointer-events-none">
               <span className="w-2 h-2 rounded-full bg-teal-400 animate-ping" />
               <span>Interactive 3D Neural Sphere • Swipe or move cursor</span>
             </div>
+          </div>
+
+          {/* Real-time Interactive Mood Aura Switcher */}
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-10 max-w-xl mx-auto px-4">
+            <span className="text-[11px] text-slate-400 font-medium uppercase tracking-wider mr-1">
+              Mood Aura:
+            </span>
+            {[
+              { id: 'aurora', label: '🌈 Aurora', glow: 'border-teal-400/60 text-teal-300 shadow-teal-500/25' },
+              { id: 'violet', label: '💜 Insight', glow: 'border-violet-400/60 text-violet-300 shadow-violet-500/25' },
+              { id: 'teal', label: '🌊 Calm', glow: 'border-cyan-400/60 text-cyan-300 shadow-cyan-500/25' },
+              { id: 'emerald', label: '🌿 Harmony', glow: 'border-emerald-400/60 text-emerald-300 shadow-emerald-500/25' },
+              { id: 'amber', label: '☀️ Joy', glow: 'border-amber-400/60 text-amber-300 shadow-amber-500/25' },
+              { id: 'rose', label: '🌸 Energy', glow: 'border-rose-400/60 text-rose-300 shadow-rose-500/25' },
+            ].map(item => (
+              <button
+                key={item.id}
+                onClick={() => setHeroTheme(item.id as NeuralColorTheme)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer touch-press glow-pill ${
+                  heroTheme === item.id
+                    ? `bg-white/10 ${item.glow} shadow-lg scale-105 border-2`
+                    : 'bg-slate-900/60 border-slate-700/60 text-slate-400 hover:text-white hover:border-slate-500'
+                }`}
+                aria-pressed={heroTheme === item.id}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
           {/* Interactive AI Emotion Visualizer / Mock Card */}

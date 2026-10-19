@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Plus,
   CheckCircle,
+  Sparkles,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import { useMoodHistory } from '../hooks/useMoodHistory';
@@ -83,20 +84,33 @@ export const Dashboard: React.FC = () => {
   return (
     <div ref={dashRef} className="max-w-7xl mx-auto space-y-8 animate-fade-in-up">
       {/* Welcome Banner */}
-      <div className="dash-banner rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-violet-900/40 via-slate-900 to-teal-900/30 border border-slate-700/60 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+      <div className="dash-banner rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-violet-950/70 via-slate-900/90 to-teal-950/60 border border-violet-500/30 shadow-2xl shadow-violet-900/20 flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
         {/* Ambient 3D Neural Sphere */}
-        <div className="absolute -right-4 -bottom-6 w-32 h-32 sm:w-44 sm:h-44 opacity-40 sm:opacity-35 pointer-events-none">
-          <ThreeNeuralSphere variant="ambient" colorTheme="violet" pulseSpeed={0.8} />
+        <div className="absolute -right-4 -bottom-6 w-36 h-36 sm:w-48 sm:h-48 opacity-45 sm:opacity-40 pointer-events-none">
+          <ThreeNeuralSphere
+            variant="ambient"
+            colorTheme={
+              selectedQuickMood === 'happy' ? 'amber' :
+              selectedQuickMood === 'sad' ? 'violet' :
+              selectedQuickMood === 'anxious' ? 'rose' :
+              selectedQuickMood === 'calm' ? 'emerald' : 'aurora'
+            }
+            pulseSpeed={0.9}
+          />
         </div>
 
         <div className="relative z-10">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold tracking-wide uppercase">
               Wellness Dashboard
             </span>
-            <div className="flex items-center gap-1 text-xs text-teal-300 font-medium">
+            <div className="flex items-center gap-1 text-xs text-teal-300 font-medium bg-teal-500/10 px-2 py-0.5 rounded-full border border-teal-500/20">
               <CheckCircle className="w-3.5 h-3.5" />
               <span>{entries.length} local check-in{entries.length === 1 ? '' : 's'}</span>
+            </div>
+            <div className="flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-spin-slow" />
+              <span>Mindful streak active</span>
             </div>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
@@ -111,35 +125,35 @@ export const Dashboard: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 relative z-10">
           <Link
             to="/check-in"
-            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all btn-glow touch-press"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all btn-glow touch-press"
           >
             <ClipboardCheck className="w-4 h-4" />
             Mental health check-in
           </Link>
           <Link
             to="/face-analysis"
-            className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/25 transition-all btn-glow touch-press"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/25 transition-all btn-glow touch-press"
           >
             <Camera className="w-4 h-4" />
             Face Analysis
           </Link>
           <Link
             to="/voice-companion"
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-violet-600 hover:from-teal-400 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all btn-glow touch-press"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-violet-600 hover:from-pink-400 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-rose-500/25 transition-all btn-glow touch-press"
           >
             <Mic className="w-4 h-4" />
             Voice Companion
           </Link>
           <Link
             to="/text-analysis"
-            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all btn-glow touch-press"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-500 hover:from-cyan-500 hover:to-teal-400 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-cyan-600/25 transition-all btn-glow touch-press"
           >
             <MessageSquare className="w-4 h-4" />
             Text Journaling
           </Link>
           <Link
             to="/mood-history"
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition-all flex items-center gap-2 touch-press"
+            className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition-all flex items-center gap-2 touch-press"
           >
             <Plus className="w-4 h-4" />
             Mood Log

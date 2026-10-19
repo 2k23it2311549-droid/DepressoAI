@@ -59,10 +59,11 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           const x = i * (barWidth + gap);
           const y = (height - barHeight) / 2;
 
-          // Gradient from teal to violet
+          // Vibrant tri-color gradient from neon rose to violet and teal
           const grad = ctx.createLinearGradient(0, y, 0, y + barHeight);
-          grad.addColorStop(0, '#2dd4bf'); // teal-400
-          grad.addColorStop(1, '#a855f7'); // violet-500
+          grad.addColorStop(0, '#f43f5e'); // rose-500
+          grad.addColorStop(0.5, '#a855f7'); // violet-500
+          grad.addColorStop(1, '#2dd4bf'); // teal-400
 
           ctx.fillStyle = grad;
           drawRoundedBar(x, y, barWidth, barHeight, 3);
@@ -79,9 +80,9 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           const y = (height - barHeight) / 2;
 
           const grad = ctx.createLinearGradient(0, y, 0, y + barHeight);
-          grad.addColorStop(0, '#c084fc'); // purple-400
-          grad.addColorStop(0.5, '#38bdf8'); // sky-400
-          grad.addColorStop(1, '#2dd4bf'); // teal-400
+          grad.addColorStop(0, '#38bdf8'); // sky-400
+          grad.addColorStop(0.5, '#c084fc'); // purple-400
+          grad.addColorStop(1, '#34d399'); // emerald-400
 
           ctx.fillStyle = grad;
           drawRoundedBar(x, y, barWidth, barHeight, 4);
@@ -97,20 +98,26 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           const x = i * (barWidth + gap);
           const y = (height - barHeight) / 2;
 
-          ctx.fillStyle = '#2dd4bf';
+          const grad = ctx.createLinearGradient(0, y, 0, y + barHeight);
+          grad.addColorStop(0, '#f43f5e');
+          grad.addColorStop(1, '#a855f7');
+          ctx.fillStyle = grad;
           drawRoundedBar(x, y, barWidth, barHeight, 3);
         }
       } else {
-        // Idle gentle breathing baseline
+        // Idle gentle breathing baseline with ambient aurora gradient
         phase += 0.03;
         for (let i = 0; i < barCount; i++) {
           const wave = Math.sin(phase + i * 0.2) * 0.5 + 0.5;
-          const barHeight = 4 + wave * 4;
+          const barHeight = 4 + wave * 5;
 
           const x = i * (barWidth + gap);
           const y = (height - barHeight) / 2;
 
-          ctx.fillStyle = 'rgba(148, 163, 184, 0.25)'; // slate-400 at 25%
+          const grad = ctx.createLinearGradient(0, y, 0, y + barHeight);
+          grad.addColorStop(0, 'rgba(129, 140, 248, 0.6)');
+          grad.addColorStop(1, 'rgba(45, 212, 191, 0.4)');
+          ctx.fillStyle = grad;
           drawRoundedBar(x, y, barWidth, barHeight, 2);
         }
       }

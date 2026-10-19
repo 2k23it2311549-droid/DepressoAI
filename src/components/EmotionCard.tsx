@@ -31,18 +31,24 @@ export function EmotionCard({
     <button
       onClick={onClick}
       className={`
-        ${s.card} rounded-2xl border transition-all duration-200 text-center w-full touch-press
+        ${s.card} rounded-2xl border transition-all duration-300 text-center w-full touch-press relative overflow-hidden
         ${bg} ${onClick ? 'cursor-pointer card-hover active:scale-95' : 'cursor-default'}
         ${selected
-          ? 'border-2 shadow-xl scale-[1.03] ring-2 ring-violet-500/30'
+          ? 'border-2 shadow-2xl scale-[1.05] ring-2 ring-violet-500/40'
           : 'border-white/10 hover:border-white/25 hover:shadow-md'
         }
       `}
-      style={selected ? { borderColor: color, boxShadow: `0 0 22px ${color}50` } : {}}
+      style={selected ? { borderColor: color, boxShadow: `0 0 28px ${color}55, inset 0 0 14px ${color}20` } : {}}
       aria-pressed={selected}
       aria-label={`${label} emotion${confidence !== undefined ? ` with score ${Math.round(confidence * 100)}%` : ''}`}
     >
-      <div className={`${s.emoji} mb-2`} aria-hidden="true">{emoji}</div>
+      {selected && (
+        <span
+          className="absolute top-2 right-2 w-2 h-2 rounded-full animate-ping pointer-events-none"
+          style={{ backgroundColor: color }}
+        />
+      )}
+      <div className={`${s.emoji} mb-2 filter drop-shadow transition-transform duration-300 ${selected ? 'scale-110' : ''}`} aria-hidden="true">{emoji}</div>
       <div className={`${s.label} font-semibold text-slate-200`}>{label}</div>
       {confidence !== undefined && (
         <div className="text-xs text-slate-400 mt-1">{Math.round(confidence * 100)}%</div>
