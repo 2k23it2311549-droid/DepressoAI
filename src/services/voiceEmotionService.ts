@@ -1,4 +1,4 @@
-import type { EmotionLabel, VoiceAnalysisResult } from '../types';
+import type { EmotionLabel, EmotionScore, VoiceAnalysisResult } from '../types';
 import { analyzeText } from './textAnalysisService';
 import { emotionSelfCareSuggestions } from '../data/mockData';
 import type { VoiceMetrics } from '../hooks/useVoiceRecorder';
@@ -42,47 +42,88 @@ export async function analyzeVoice(
   onProgress?: (message: string) => void,
 ): Promise<VoiceAnalysisResult> {
   const cleanTranscript = transcript.trim();
-  if (cleanTranscript.length < 3) {
+  const hasAcousticAudio = Boolean(metrics && (metrics.durationSeconds > 0 || metrics.averageVolume > 0));
+
+  if (cleanTranscript.length < 3 && !hasAcousticAudio) {
     throw new Error('Please speak a few words or select a sample voice prompt to analyze.');
   }
 
-  onProgress?.('Evaluating vocal sentiment with on-device model…');
-
-  // Leverage the on-device DistilRoBERTa emotion worker
-  const textResult = await analyzeText(cleanTranscript, onProgress);
-
-  onProgress?.('Synthesizing acoustic tone and empathetic reflection…');
-
   // Derive acoustic characteristics
   const duration = metrics?.durationSeconds || Math.max(2, Math.round(cleanTranscript.split(/\s+/).length / 2.2));
+  const avgVol = metrics?.averageVolume ?? 42;
   const wpm = metrics?.speechRateWpm || Math.round((cleanTranscript.split(/\s+/).length / duration) * 60);
-  const vocalEnergy = metrics?.vocalEnergy || (wpm > 150 ? 'Expressive & Energetic' : wpm < 105 ? 'Soft & Gentle' : 'Balanced & Steady');
+  const vocalEnergy = metrics?.vocalEnergy || (
+    avgVol > 55 ? 'Expressive & Energetic' :
+    avgVol < 30 ? 'Soft & Gentle' :
+    wpm > 150 ? 'Expressive & Energetic' :
+    wpm < 105 ? 'Soft & Gentle' : 'Balanced & Steady'
+  );
+
+  let dominantEmotion: EmotionLabel;
+  let emotions: EmotionScore[];
+
+  if (cleanTranscript.length >= 3) {
+    onProgress?.('Evaluating vocal sentiment with on-device model…');
+    // Leverage the on-device DistilRoBERTa emotion worker
+    const textResult = await analyzeText(cleanTranscript, onProgress);
+    dominantEmotion = textResult.dominantEmotion;
+    emotions = textResult.emotions;
+  } else {
+    onProgress?.('Evaluating acoustic prosody, volume, and cadence…');
+    // Direct Acoustic Prosody Emotion Detection
+    if (vocalEnergy === 'Expressive & Energetic' || avgVol > 55) {
+      dominantEmotion = wpm > 140 ? 'excited' : 'happy';
+      emotions = [
+        { emotion: dominantEmotion, confidence: 0.84, label: dominantEmotion === 'excited' ? 'Excited' : 'Joyful' },
+        { emotion: 'calm', confidence: 0.10, label: 'Calm' },
+        { emotion: 'neutral', confidence: 0.06, label: 'Neutral' },
+      ];
+    } else if (vocalEnergy === 'Soft & Gentle' || avgVol < 30) {
+      dominantEmotion = 'calm';
+      emotions = [
+        { emotion: 'calm', confidence: 0.81, label: 'Calm' },
+        { emotion: 'neutral', confidence: 0.12, label: 'Neutral' },
+        { emotion: 'sad', confidence: 0.07, label: 'Sad' },
+      ];
+    } else {
+      dominantEmotion = 'neutral';
+      emotions = [
+        { emotion: 'neutral', confidence: 0.82, label: 'Neutral' },
+        { emotion: 'calm', confidence: 0.12, label: 'Calm' },
+        { emotion: 'happy', confidence: 0.06, label: 'Joyful' },
+      ];
+    }
+  }
+
+  onProgress?.('Synthesizing acoustic tone and empathetic reflection…');
 
   let acousticTone = 'Balanced & Steady';
   if (wpm < 100 && vocalEnergy === 'Soft & Gentle') {
     acousticTone = 'Soft & Contemplative';
   } else if (wpm > 145 && vocalEnergy === 'Expressive & Energetic') {
     acousticTone = 'Dynamic & Urgent';
-  } else if (textResult.dominantEmotion === 'happy' || textResult.dominantEmotion === 'excited') {
+  } else if (dominantEmotion === 'happy' || dominantEmotion === 'excited') {
     acousticTone = 'Bright & Uplifting';
-  } else if (textResult.dominantEmotion === 'sad' || textResult.dominantEmotion === 'fearful') {
+  } else if (dominantEmotion === 'sad' || dominantEmotion === 'fearful') {
     acousticTone = 'Quiet & Reflective';
-  } else if (textResult.dominantEmotion === 'angry') {
+  } else if (dominantEmotion === 'angry') {
     acousticTone = 'Intense & Focused';
   }
 
   const speechRateFormatted = `${wpm} WPM (${wpm < 110 ? 'Deliberate' : wpm > 150 ? 'Brisk' : 'Natural'})`;
 
+  const effectiveTranscript = cleanTranscript || `Voice check-in (${duration}s recording with ${acousticTone.toLowerCase()} cadence)`;
+
   // Generate Empathetic AI Companion Reflection
-  const reflectionGenerator = EMPATHETIC_SPOKEN_REFLECTIONS[textResult.dominantEmotion] || EMPATHETIC_SPOKEN_REFLECTIONS.neutral;
-  const spokenReflection = reflectionGenerator(cleanTranscript, acousticTone);
+  const reflectionGenerator = EMPATHETIC_SPOKEN_REFLECTIONS[dominantEmotion] || EMPATHETIC_SPOKEN_REFLECTIONS.neutral;
+  const spokenReflection = reflectionGenerator(effectiveTranscript, acousticTone);
 
   // Wellness tip
-  const tips = emotionSelfCareSuggestions[textResult.dominantEmotion] || emotionSelfCareSuggestions.neutral || [];
+  const tips = emotionSelfCareSuggestions[dominantEmotion] || emotionSelfCareSuggestions.neutral || [];
   const wellnessTip = tips[0] || 'Take three mindful breaths to reconnect with your center.';
 
   // Key themes from words
-  const words = cleanTranscript.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/);
+  const words = effectiveTranscript.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/);
   const stopWords = new Set(['the', 'and', 'to', 'a', 'i', 'was', 'in', 'it', 'my', 'that', 'for', 'of', 'me', 'with', 'on', 'at', 'but', 'is', 'am', 'so', 'been', 'about', 'just']);
   const meaningful = words.filter(w => w.length > 3 && !stopWords.has(w));
   const uniqueThemes = Array.from(new Set(meaningful)).slice(0, 4);
@@ -90,10 +131,10 @@ export async function analyzeVoice(
   return {
     id: `voice-${Date.now()}`,
     timestamp: new Date().toISOString(),
-    transcript: cleanTranscript,
-    dominantEmotion: textResult.dominantEmotion,
-    emotions: textResult.emotions,
-    confidence: textResult.emotions[0]?.confidence || 0.85,
+    transcript: effectiveTranscript,
+    dominantEmotion,
+    emotions,
+    confidence: emotions[0]?.confidence || 0.85,
     acousticTone,
     speechRate: speechRateFormatted,
     vocalEnergy,

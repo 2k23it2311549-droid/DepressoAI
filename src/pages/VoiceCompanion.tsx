@@ -80,13 +80,25 @@ export const VoiceCompanion: React.FC = () => {
 
   // Trigger Voice Emotion Analysis
   const handleAnalyze = async () => {
-    if (!recState.transcript.trim()) {
+    let currentTranscript = recState.transcript.trim();
+    const currentMetrics = recState.metrics;
+
+    if (recState.isRecording) {
+      stopRecording();
+      if (!currentTranscript) {
+        const estDuration = Math.max(1, recState.recordingTime);
+        currentTranscript = `Voice check-in recorded (${estDuration}s) with acoustic tone.`;
+      }
+    }
+
+    if (!currentTranscript && !recState.audioBlob && !recState.audioUrl) {
       addToast('Please record a voice check-in or choose a sample prompt first.', 'warning');
       return;
     }
 
-    if (recState.isRecording) {
-      stopRecording();
+    if (!currentTranscript) {
+      const dur = recState.metrics?.durationSeconds || 3;
+      currentTranscript = `Voice check-in recorded (${dur}s) with acoustic tone.`;
     }
 
     setIsAnalyzing(true);
@@ -96,7 +108,7 @@ export const VoiceCompanion: React.FC = () => {
     setIsSpeaking(false);
 
     try {
-      const result = await analyzeVoice(recState.transcript, recState.metrics, setAnalysisProgress);
+      const result = await analyzeVoice(currentTranscript, currentMetrics, setAnalysisProgress);
       setVoiceResult(result);
       addToast('Voice emotion reflection ready!', 'success');
 
@@ -294,30 +306,49 @@ export const VoiceCompanion: React.FC = () => {
                   <Activity className="w-3.5 h-3.5 text-teal-400" />
                   Spoken Speech Transcript
                 </label>
-                {recState.isTranscribing && (
+                {recState.isTranscribing ? (
                   <span className="text-[11px] text-teal-400 animate-pulse font-medium">
                     Listening &amp; transcribing…
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-slate-500 font-normal">
+                    Acoustic prosody + speech analysis
                   </span>
                 )}
               </div>
               <textarea
                 value={recState.transcript}
                 onChange={(e) => setTranscript(e.target.value)}
-                placeholder="Your spoken words will appear here automatically as you talk, or you can edit/type directly…"
+                placeholder="Your spoken words will appear here automatically as you talk, or you can record and let AI evaluate acoustic tone…"
                 rows={4}
                 className="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-slate-200 text-sm focus:outline-none focus:border-teal-500 transition-colors resize-none placeholder:text-slate-600"
               />
             </div>
 
             {/* Analyze Action */}
-            <button
-              onClick={handleAnalyze}
-              disabled={isAnalyzing || !recState.transcript.trim()}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 via-violet-600 to-indigo-600 hover:from-teal-400 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-teal-500/20 transition-all disabled:opacity-40 cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4" />
-              {isAnalyzing ? 'Analyzing Voice & Sentiment…' : 'Analyze Voice & Hear AI Response'}
-            </button>
+            {(() => {
+              const canAnalyze = Boolean(
+                recState.transcript.trim() ||
+                recState.audioBlob ||
+                recState.audioUrl ||
+                recState.isRecording
+              );
+
+              return (
+                <button
+                  onClick={handleAnalyze}
+                  disabled={isAnalyzing || !canAnalyze}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-500 via-violet-600 to-indigo-600 hover:from-teal-400 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-teal-500/20 transition-all disabled:opacity-40 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {isAnalyzing
+                    ? 'Analyzing Voice & Sentiment…'
+                    : recState.isRecording
+                    ? 'Finish Recording & Analyze'
+                    : 'Analyze Voice & Hear AI Response'}
+                </button>
+              );
+            })()}
 
             {/* Quick Sample Prompts (Webcam/Mic-free fallback) */}
             <div className="pt-2 border-t border-slate-800">

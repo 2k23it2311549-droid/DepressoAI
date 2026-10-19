@@ -167,6 +167,23 @@ test('analyzeVoice calculates fallback acoustic metrics when metrics object is o
   assert.ok(result.disclaimer.includes('Voice emotion models analyze spoken sentiment'));
 });
 
+test('analyzeVoice successfully analyzes acoustic audio notes when transcript is empty but audio metrics exist', async () => {
+  const acousticRes = await voiceService.analyzeVoice('', {
+    durationSeconds: 8,
+    speechRateWpm: 150,
+    averageVolume: 65,
+    vocalEnergy: 'Expressive & Energetic',
+    wordCount: 0,
+  });
+
+  assert.ok(['excited', 'happy'].includes(acousticRes.dominantEmotion));
+  assert.ok(acousticRes.confidence > 0.7);
+  assert.equal(acousticRes.acousticTone, 'Dynamic & Urgent');
+  assert.ok(acousticRes.spokenReflection.length > 20);
+  assert.ok(acousticRes.transcript.includes('Voice check-in'));
+  assert.equal(acousticRes.audioDurationSeconds, 8);
+});
+
 test('voice personas configuration has valid properties and playback rates', () => {
   const personas = voiceSynthesis.VOICE_PERSONAS;
   assert.ok(personas.serene);

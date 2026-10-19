@@ -53,10 +53,13 @@ export function useVoiceRecorder() {
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startTimeRef = useRef<number>(0);
   const volumeSamplesRef = useRef<number[]>([]);
+  const isRecordingRef = useRef<boolean>(false);
+  const accumulatedTranscriptRef = useRef<string>('');
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      isRecordingRef.current = false;
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
       if (mediaStreamRef.current) {
@@ -116,6 +119,8 @@ export function useVoiceRecorder() {
       metrics: null,
     }));
 
+    isRecordingRef.current = true;
+    accumulatedTranscriptRef.current = '';
     volumeSamplesRef.current = [];
     audioChunksRef.current = [];
 
@@ -185,8 +190,11 @@ export function useVoiceRecorder() {
           avgVol > 55 ? 'Expressive & Energetic' : avgVol > 30 ? 'Balanced & Steady' : 'Soft & Gentle';
 
         setState(prev => {
-          const words = prev.transcript.trim() ? prev.transcript.trim().split(/\s+/).length : 0;
-          const wpm = duration > 0 ? Math.round((words / duration) * 60) : 0;
+          const rawTranscript = prev.transcript.trim();
+          // Fallback transcript if speech recognition was unavailable, silenced, or unsupported
+          const effectiveTranscript = rawTranscript || `Voice check-in recorded (${duration}s) with a ${energy.toLowerCase()} acoustic tone.`;
+          const words = effectiveTranscript.split(/\s+/).length;
+          const wpm = duration > 0 ? Math.round((words / duration) * 60) : 120;
 
           return {
             ...prev,
@@ -194,6 +202,7 @@ export function useVoiceRecorder() {
             isPaused: false,
             audioBlob: blob,
             audioUrl: url,
+            transcript: effectiveTranscript,
             volumeLevel: 0,
             metrics: {
               durationSeconds: duration,
@@ -220,36 +229,47 @@ export function useVoiceRecorder() {
       const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
 
       if (SpeechRecognition) {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.lang = 'en-US';
-
-        let accumulatedTranscript = '';
-
-        recognition.onresult = (event: any) => {
-          let interim = '';
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const transcriptChunk = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-              accumulatedTranscript += transcriptChunk + ' ';
-            } else {
-              interim += transcriptChunk;
-            }
-          }
-          const fullText = (accumulatedTranscript + interim).trim();
-          setState(prev => ({ ...prev, transcript: fullText, isTranscribing: true }));
-        };
-
-        recognition.onerror = (recErr: any) => {
-          console.warn('SpeechRecognition event notice:', recErr?.error);
-        };
-
-        recognition.onend = () => {
-          setState(prev => ({ ...prev, isTranscribing: false }));
-        };
-
         try {
+          const recognition = new SpeechRecognition();
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.lang = 'en-US';
+
+          recognition.onresult = (event: any) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const transcriptChunk = event.results[i][0].transcript;
+              if (event.results[i].isFinal) {
+                accumulatedTranscriptRef.current += transcriptChunk + ' ';
+              } else {
+                interim += transcriptChunk;
+              }
+            }
+            const fullText = (accumulatedTranscriptRef.current + interim).trim();
+            setState(prev => ({ ...prev, transcript: fullText, isTranscribing: true }));
+          };
+
+          recognition.onerror = (recErr: any) => {
+            // Harmless pause notifications
+            if (recErr?.error !== 'no-speech' && recErr?.error !== 'aborted') {
+              console.warn('SpeechRecognition event notice:', recErr?.error);
+            }
+          };
+
+          recognition.onend = () => {
+            if (isRecordingRef.current) {
+              // Browser SpeechRecognition automatically timed out due to brief silence:
+              // Restart recognition seamlessly while recording is still active
+              try {
+                recognition.start();
+              } catch {
+                setState(prev => ({ ...prev, isTranscribing: false }));
+              }
+            } else {
+              setState(prev => ({ ...prev, isTranscribing: false }));
+            }
+          };
+
           recognition.start();
           recognitionRef.current = recognition;
         } catch (recStartErr) {
@@ -277,6 +297,7 @@ export function useVoiceRecorder() {
 
   // Stop Recording
   const stopRecording = useCallback(() => {
+    isRecordingRef.current = false;
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
@@ -325,6 +346,8 @@ export function useVoiceRecorder() {
 
   // Reset all recording states
   const resetRecording = useCallback(() => {
+    isRecordingRef.current = false;
+    accumulatedTranscriptRef.current = '';
     stopRecording();
     if (state.audioUrl) {
       URL.revokeObjectURL(state.audioUrl);
