@@ -1,15 +1,26 @@
 import { useState } from 'react';
-import { Menu, Bell, Sun, Moon, Search, ChevronDown, LogOut, User, Settings } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Menu, Bell, Sun, Moon, Search, ChevronDown, LogOut, LogIn, User } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/useApp';
-import { DEMO_MODE } from '../services/api';
+import { DEMO_MODE, signOut } from '../services/api';
 import { formatRelativeTime } from '../utils/emotionUtils';
 
 export function TopNavbar() {
-  const { settings, updateSettings, toggleSidebar, notifications, markNotificationRead, unreadCount, profileName } = useApp();
+  const navigate = useNavigate();
+  const { settings, updateSettings, toggleSidebar, notifications, markNotificationRead, unreadCount, profileName, updateProfileName, addToast } = useApp();
   const [showNotifs, setShowNotifs] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const avatarInitials = profileName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'D';
+
+  const handleSignOut = async () => {
+    setShowProfile(false);
+    try {
+      await signOut();
+    } catch {}
+    updateProfileName('Demo User');
+    addToast('You have been signed out.', 'info');
+    navigate('/login');
+  };
 
   const toggleTheme = () => {
     updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' });
@@ -119,22 +130,23 @@ export function TopNavbar() {
                 className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
                 onClick={() => setShowProfile(false)}
               >
-                <User className="w-4 h-4" /> Profile
+                <User className="w-4 h-4" /> Profile & Settings
               </Link>
               <Link
-                to="/settings"
+                to="/login"
                 role="menuitem"
                 className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
                 onClick={() => setShowProfile(false)}
               >
-                <Settings className="w-4 h-4" /> Settings
+                <LogIn className="w-4 h-4" /> Switch / Sign In
               </Link>
               <div className="border-t border-white/5 mt-1">
                 <button
                   role="menuitem"
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-400 hover:text-red-400 hover:bg-red-500/5 transition-colors w-full text-left"
+                  onClick={handleSignOut}
+                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-400 hover:text-red-400 hover:bg-red-500/5 transition-colors w-full text-left cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4" /> Sign Out (Demo)
+                  <LogOut className="w-4 h-4" /> Sign Out
                 </button>
               </div>
             </div>

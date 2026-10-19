@@ -49,6 +49,12 @@ export const LandingPage: React.FC = () => {
 
           <div className="flex items-center gap-3">
             <Link
+              to="/login"
+              className="px-4 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 text-xs sm:text-sm font-medium transition-colors"
+            >
+              Sign In
+            </Link>
+            <Link
               to="/dashboard"
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-medium text-xs sm:text-sm shadow-lg shadow-violet-500/25 transition-all flex items-center gap-2"
             >
@@ -405,6 +411,9 @@ export const LandingPage: React.FC = () => {
           <div className="flex items-center gap-6 text-slate-400">
             <Link to="/dashboard" className="hover:text-white transition-colors">
               Dashboard
+            </Link>
+            <Link to="/login" className="hover:text-white transition-colors">
+              Sign In
             </Link>
             <Link to="/face-analysis" className="hover:text-white transition-colors">
               Face Analysis

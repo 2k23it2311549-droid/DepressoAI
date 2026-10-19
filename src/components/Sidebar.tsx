@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, ClipboardCheck, Camera, MessageSquare, Mic, Heart,
-  History, Settings, Brain, X,
+  History, Settings, Brain, X, LogIn,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
 
@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { path: '/wellness', label: 'Wellness', icon: Heart },
   { path: '/mood-history', label: 'Mood History', icon: History },
   { path: '/settings', label: 'Settings', icon: Settings },
+  { path: '/login', label: 'Sign In / Account', icon: LogIn },
 ];
 
 export function Sidebar() {

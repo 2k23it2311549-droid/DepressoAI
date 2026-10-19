@@ -12,6 +12,7 @@ const MoodHistory = lazy(() => import('./pages/MoodHistory').then(module => ({ d
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const CheckIn = lazy(() => import('./pages/CheckIn').then(module => ({ default: module.CheckIn })));
 const VoiceCompanion = lazy(() => import('./pages/VoiceCompanion').then(module => ({ default: module.VoiceCompanion })));
+const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })));
 
 export function App() {
   return (
@@ -19,8 +20,9 @@ export function App() {
       <BrowserRouter>
         <Suspense fallback={<div className="min-h-screen app-shell grid place-items-center" role="status"><div className="animate-pulse text-sm font-medium">Loading page…</div></div>}>
         <Routes>
-          {/* Public Landing Page */}
+          {/* Public Landing & Auth Pages */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<Login />} />
 
           {/* Application Layout Routes */}
           <Route

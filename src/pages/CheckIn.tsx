@@ -107,7 +107,12 @@ export function CheckIn() {
       setHistoryLoading(true);
       setHistory(await getScreenings());
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Account request failed.');
+      const msg = requestError instanceof Error ? requestError.message : 'Account request failed.';
+      if (msg.includes('API is unavailable') || msg.includes('Failed to fetch')) {
+        setError('The cloud backend is offline. Check-ins are saved locally on this device in private demo mode.');
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
       setHistoryLoading(false);
@@ -223,16 +228,21 @@ export function CheckIn() {
           </div>
           {authLoading ? (
             <p className="text-sm text-slate-400">Checking your account…</p>
-          ) : user?.isDemo ? (
-            <div className="w-full rounded-xl border border-slate-700 p-4 text-sm text-slate-300">
-              Demo session · saved check-ins stay in this browser. No account or MongoDB connection is needed.
-            </div>
-          ) : user ? (
+          ) : user && user.email ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 p-4">
-              <p className="text-sm text-slate-300">Signed in as <strong>{user.email}</strong></p>
-              <button onClick={async () => { await signOut(); setUser(null); setHistory([]); setSaved(false); }} className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">
+              <p className="text-sm text-slate-300">
+                Signed in as <strong>{user.email}</strong> {user.isDemo && <span className="text-xs text-teal-400 font-mono">(Local Session)</span>}
+              </p>
+              <button onClick={async () => { await signOut(); setUser(null); setHistory([]); setSaved(false); }} className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white cursor-pointer">
                 <LogOut className="h-4 w-4" /> Sign out
               </button>
+            </div>
+          ) : user?.isDemo ? (
+            <div className="w-full rounded-xl border border-slate-700 p-4 text-sm text-slate-300 flex items-center justify-between gap-3">
+              <span>Demo session · saved check-ins stay in this browser.</span>
+              <Link to="/login" className="text-xs text-violet-400 hover:text-violet-300 font-semibold underline">
+                Sign in with account
+              </Link>
             </div>
           ) : (
             <form onSubmit={handleAuthenticate} className="w-full space-y-3 rounded-xl border border-slate-700 p-4">

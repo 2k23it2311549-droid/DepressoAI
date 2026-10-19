@@ -53,27 +53,80 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-export async function getCurrentUser(): Promise<AppUser | null> {
-  if (DEMO_MODE) return DEMO_USER;
+const SESSION_USER_KEY = 'emotionvision_session_user';
+
+export function getLocalSessionUser(): AppUser | null {
   try {
-    return (await request<{ user: AppUser }>('/api/auth/me')).user;
+    const raw = localStorage.getItem(SESSION_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLocalSessionUser(user: AppUser | null) {
+  try {
+    if (user) {
+      localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(SESSION_USER_KEY);
+    }
+  } catch {}
+}
+
+export async function getCurrentUser(): Promise<AppUser | null> {
+  const localUser = getLocalSessionUser();
+  if (DEMO_MODE) return localUser || DEMO_USER;
+  try {
+    const res = await request<{ user: AppUser }>('/api/auth/me');
+    setLocalSessionUser(res.user);
+    return res.user;
   } catch (error) {
-    if (error instanceof Error && error.message === 'Please sign in to continue.') return null;
+    if (error instanceof Error && error.message === 'Please sign in to continue.') return localUser || null;
+    if (localUser) return localUser;
     throw error;
   }
 }
 
 export async function authenticate(email: string, password: string, mode: 'login' | 'register') {
-  if (DEMO_MODE) return { user: DEMO_USER };
-  return request<{ user: AppUser }>(`/api/auth/${mode}`, {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-  });
+  const normalizedEmail = email.trim().toLowerCase();
+  if (DEMO_MODE) {
+    const user: AppUser = { id: `local-${Date.now()}`, email: normalizedEmail, isDemo: true };
+    setLocalSessionUser(user);
+    return { user };
+  }
+
+  try {
+    const res = await request<{ user: AppUser }>(`/api/auth/${mode}`, {
+      method: 'POST',
+      body: JSON.stringify({ email: normalizedEmail, password }),
+    });
+    setLocalSessionUser(res.user);
+    return res;
+  } catch (error: any) {
+    // If backend is unreachable (e.g., static hosting on Vercel/Netlify or local server offline):
+    // Fall back gracefully to local session so user is never locked out
+    if (error instanceof Error && (error.message.includes('API is unavailable') || error.message.includes('Failed to fetch'))) {
+      const fallbackUser: AppUser = {
+        id: `offline-${Date.now()}`,
+        email: normalizedEmail,
+        isDemo: true,
+      };
+      setLocalSessionUser(fallbackUser);
+      return { user: fallbackUser, isOfflineFallback: true };
+    }
+    throw error;
+  }
 }
 
 export async function signOut() {
+  setLocalSessionUser(null);
   if (DEMO_MODE) return { ok: true };
-  return request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+  try {
+    return await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+  } catch {
+    return { ok: true };
+  }
 }
 
 export async function getScreenings() {
