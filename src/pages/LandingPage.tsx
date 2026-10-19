@@ -167,11 +167,11 @@ export const LandingPage: React.FC = () => {
           </div>
 
           {/* Interactive 3D Emotion Sphere Stage */}
-          <div className="hero-3d-stage relative mx-auto mb-10 max-w-md h-[220px] sm:h-[270px] flex items-center justify-center">
+          <div className="hero-3d-stage relative mx-auto mb-10 w-full max-w-[320px] sm:max-w-md h-[250px] sm:h-[280px] flex items-center justify-center">
             <ThreeNeuralSphere variant="hero" colorTheme="violet" pulseSpeed={1.05} />
             <div className="absolute -bottom-2 px-3.5 py-1 rounded-full bg-slate-900/90 border border-slate-700/70 text-[11px] font-mono text-slate-300 flex items-center gap-2 backdrop-blur-md shadow-lg pointer-events-none">
               <span className="w-2 h-2 rounded-full bg-teal-400 animate-ping" />
-              <span>Interactive 3D Neural Sphere • Move cursor or drag</span>
+              <span>Interactive 3D Neural Sphere • Swipe or move cursor</span>
             </div>
           </div>
 

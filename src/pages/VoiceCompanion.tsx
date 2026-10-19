@@ -230,7 +230,7 @@ export const VoiceCompanion: React.FC = () => {
               </div>
 
               {/* Interactive 3D Emotion Neural Sphere */}
-              <div className="w-full h-36 sm:h-44 relative flex items-center justify-center my-1">
+              <div className="w-full h-44 sm:h-52 relative flex items-center justify-center my-2">
                 <ThreeNeuralSphere
                   variant="companion"
                   colorTheme={
@@ -246,6 +246,10 @@ export const VoiceCompanion: React.FC = () => {
                   }
                   pulseSpeed={recState.isRecording ? 1.7 : isSpeaking ? 1.4 : 0.85}
                 />
+                <div className="absolute -bottom-1 px-3 py-0.5 rounded-full bg-slate-900/80 border border-slate-700/60 text-[10px] font-mono text-slate-300 flex items-center gap-1.5 backdrop-blur-md pointer-events-none shadow-md">
+                  <span className={`w-1.5 h-1.5 rounded-full ${recState.isRecording ? 'bg-rose-400' : isSpeaking ? 'bg-teal-400' : 'bg-violet-400'} animate-ping`} />
+                  <span>Interactive 3D Voice Core</span>
+                </div>
               </div>
 
               {/* Live Audio Visualizer Canvas */}

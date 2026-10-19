@@ -85,7 +85,7 @@ export const Dashboard: React.FC = () => {
       {/* Welcome Banner */}
       <div className="dash-banner rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-violet-900/40 via-slate-900 to-teal-900/30 border border-slate-700/60 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
         {/* Ambient 3D Neural Sphere */}
-        <div className="hidden sm:block absolute -right-6 -bottom-8 w-44 h-44 opacity-35 pointer-events-none">
+        <div className="absolute -right-4 -bottom-6 w-32 h-32 sm:w-44 sm:h-44 opacity-40 sm:opacity-35 pointer-events-none">
           <ThreeNeuralSphere variant="ambient" colorTheme="violet" pulseSpeed={0.8} />
         </div>
 
@@ -145,6 +145,36 @@ export const Dashboard: React.FC = () => {
             Mood Log
           </Link>
         </div>
+      </div>
+
+      {/* Mobile Interactive 3D Emotion Core Widget */}
+      <div className="dash-card sm:hidden bg-gradient-to-br from-violet-950/40 via-slate-900/80 to-teal-950/30 border border-violet-500/30 rounded-3xl p-4 shadow-xl backdrop-blur-md relative overflow-hidden">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-teal-400 animate-ping" />
+            <span className="text-xs font-bold text-white tracking-wide uppercase">
+              Interactive Neural Core
+            </span>
+          </div>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-400/10 text-teal-300 border border-teal-400/20 font-medium">
+            Touch to rotate
+          </span>
+        </div>
+        <div className="w-full h-36 relative flex items-center justify-center">
+          <ThreeNeuralSphere
+            variant="companion"
+            colorTheme={
+              selectedQuickMood === 'happy' ? 'amber' :
+              selectedQuickMood === 'sad' ? 'violet' :
+              selectedQuickMood === 'anxious' ? 'rose' :
+              selectedQuickMood === 'calm' ? 'emerald' : 'teal'
+            }
+            pulseSpeed={1.1}
+          />
+        </div>
+        <p className="text-center text-[10px] text-slate-400">
+          Real-time mental wellness reflection • Drag with finger to interact
+        </p>
       </div>
 
       {/* Mood Check-In & Today's Summary Row */}

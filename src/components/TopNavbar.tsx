@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Bell, Sun, Moon, Search, ChevronDown, LogOut, LogIn, User } from 'lucide-react';
+import { Menu, Bell, Sun, Moon, Search, ChevronDown, LogOut, LogIn, User, Brain } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/useApp';
 import { DEMO_MODE, signOut } from '../services/api';
@@ -28,7 +28,7 @@ export function TopNavbar() {
 
   return (
     <header className="h-16 flex items-center justify-between px-4 lg:px-6 border-b border-[var(--border-subtle)] app-header backdrop-blur-xl sticky top-0 z-20">
-      {/* Left: Menu + Search */}
+      {/* Left: Menu + Brand + Search */}
       <div className="flex items-center gap-3">
         <button
           onClick={toggleSidebar}
@@ -37,6 +37,17 @@ export function TopNavbar() {
         >
           <Menu className="w-5 h-5" />
         </button>
+
+        {/* Mobile Brand Title */}
+        <Link to="/dashboard" className="flex items-center gap-2 lg:hidden">
+          <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-violet-600 via-indigo-500 to-teal-400 flex items-center justify-center shadow-md shadow-violet-500/25">
+            <Brain className="w-4 h-4 text-white" />
+          </div>
+          <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
+            EmotionVision <span className="text-teal-400 text-xs font-mono">AI</span>
+          </span>
+        </Link>
+
         {/* Desktop search */}
         <div className="hidden md:flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-200/50 dark:bg-white/5 border border-[var(--border-subtle)] text-slate-500 dark:text-slate-400 text-sm w-60">
           <Search className="w-4 h-4" />
