@@ -93,9 +93,9 @@ export const Wellness: React.FC = () => {
             <button
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              className={`px-4 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-2 border ${
+              className={`px-4 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-2 border touch-press ${
                 isSelected
-                  ? 'bg-violet-600 text-white border-violet-500 shadow-md shadow-violet-600/25'
+                  ? 'bg-violet-600 text-white border-violet-500 shadow-md shadow-violet-600/25 scale-[1.02]'
                   : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
@@ -107,11 +107,11 @@ export const Wellness: React.FC = () => {
       </div>
 
       {/* Activities Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {filteredActivities.map((act) => (
           <div
             key={act.id}
-            className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-slate-700/80 transition-all flex flex-col justify-between group shadow-lg"
+            className="p-5 sm:p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-violet-500/30 hover:shadow-xl hover:shadow-violet-500/5 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group"
           >
             <div>
               <div className="flex items-center justify-between mb-4">

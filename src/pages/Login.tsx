@@ -125,7 +125,7 @@ export const Login: React.FC = () => {
                 setAuthMode('login');
                 setErrorMessage('');
               }}
-              className={`flex-1 py-2 rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 py-2 rounded-lg transition-all cursor-pointer touch-press ${
                 authMode === 'login'
                   ? 'bg-violet-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
@@ -139,7 +139,7 @@ export const Login: React.FC = () => {
                 setAuthMode('register');
                 setErrorMessage('');
               }}
-              className={`flex-1 py-2 rounded-lg transition-all cursor-pointer ${
+              className={`flex-1 py-2 rounded-lg transition-all cursor-pointer touch-press ${
                 authMode === 'register'
                   ? 'bg-violet-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
@@ -218,7 +218,7 @@ export const Login: React.FC = () => {
             <button
               type="submit"
               disabled={isBusy}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-violet-500/20 transition-all disabled:opacity-50 cursor-pointer"
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-violet-500/20 transition-all disabled:opacity-50 cursor-pointer btn-glow touch-press"
             >
               {isBusy ? (
                 'Verifying credentials…'
@@ -245,7 +245,7 @@ export const Login: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fillPresetAccount('demo@emotionvision.ai', 'Password12345!')}
-                className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group"
+                className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group touch-press"
               >
                 <span className="font-semibold text-slate-200 block group-hover:text-teal-300">
                   Primary Demo
@@ -258,7 +258,7 @@ export const Login: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fillPresetAccount('alex.wellness@emotionvision.ai', 'Password12345!')}
-                className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group"
+                className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group touch-press"
               >
                 <span className="font-semibold text-slate-200 block group-hover:text-violet-300">
                   Secondary Tester
@@ -275,7 +275,7 @@ export const Login: React.FC = () => {
             <button
               type="button"
               onClick={handleContinueAsGuest}
-              className="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer touch-press"
             >
               <Sparkles className="w-3.5 h-3.5 text-teal-400" />
               <span>Continue as Guest (100% Private On-Device)</span>

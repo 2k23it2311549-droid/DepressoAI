@@ -56,7 +56,7 @@ export const LandingPage: React.FC = () => {
             </Link>
             <Link
               to="/dashboard"
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-medium text-xs sm:text-sm shadow-lg shadow-violet-500/25 transition-all flex items-center gap-2"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-medium text-xs sm:text-sm shadow-lg shadow-violet-500/25 transition-all flex items-center gap-2 btn-glow touch-press"
             >
               <span>Launch App</span>
               <ArrowRight className="w-4 h-4" />
@@ -90,7 +90,7 @@ export const LandingPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
             <Link
               to="/dashboard"
-              className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-semibold text-base shadow-xl shadow-violet-600/30 transition-all flex items-center justify-center gap-2.5 group"
+              className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-semibold text-base shadow-xl shadow-violet-600/30 transition-all flex items-center justify-center gap-2.5 group btn-glow touch-press"
             >
               <span>Start My Check-in</span>
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />

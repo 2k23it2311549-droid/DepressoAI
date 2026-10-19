@@ -131,7 +131,7 @@ export const FaceAnalysis: React.FC = () => {
                 setActiveTab('camera');
                 if (capturedImage && !analysisResult) handleReset();
               }}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all touch-press ${
                 activeTab === 'camera'
                   ? 'bg-violet-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
@@ -144,7 +144,7 @@ export const FaceAnalysis: React.FC = () => {
                 setActiveTab('upload');
                 stopCamera();
               }}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all touch-press ${
                 activeTab === 'upload'
                   ? 'bg-violet-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-slate-200'
@@ -155,7 +155,7 @@ export const FaceAnalysis: React.FC = () => {
           </div>
 
           {/* Visual Container */}
-          <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md">
+          <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl backdrop-blur-md">
             {capturedImage ? (
               <div className="space-y-4">
                 <div className="relative rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
@@ -173,7 +173,7 @@ export const FaceAnalysis: React.FC = () => {
                   <button
                     onClick={handleReset}
                     disabled={isAnalyzing}
-                    className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-colors flex items-center gap-2"
+                    className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-colors flex items-center gap-2 touch-press"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Retake / Choose Another
@@ -182,7 +182,7 @@ export const FaceAnalysis: React.FC = () => {
                   <button
                     onClick={handleAnalyze}
                     disabled={isAnalyzing}
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white text-xs font-bold shadow-lg shadow-violet-600/25 transition-all flex items-center gap-2 disabled:opacity-50"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white text-xs font-bold shadow-lg shadow-violet-600/25 transition-all flex items-center gap-2 disabled:opacity-50 btn-glow touch-press"
                   >
                     <Sparkles className="w-4 h-4" />
                     {isAnalyzing ? 'Analyzing Expression...' : 'Analyze Expression'}

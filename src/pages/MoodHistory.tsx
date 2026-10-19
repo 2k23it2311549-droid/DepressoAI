@@ -112,21 +112,21 @@ export const MoodHistory: React.FC = () => {
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-2 shadow-md shadow-violet-600/20 transition-all"
+            className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-2 shadow-md shadow-violet-600/20 transition-all btn-glow touch-press"
           >
             <Plus className="w-4 h-4" />
             Manual Entry
           </button>
           <button
             onClick={handleExport}
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium flex items-center gap-2 transition-all"
+            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium flex items-center gap-2 transition-all touch-press"
           >
             <Download className="w-4 h-4" />
             Export Data
           </button>
           <button
             onClick={() => setShowClearConfirm(true)}
-            className="px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition-all"
+            className="px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition-all touch-press"
             title="Clear all saved mood history"
           >
             <Trash2 className="w-4 h-4" />

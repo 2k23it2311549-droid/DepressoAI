@@ -26,6 +26,16 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
 
     let phase = 0;
 
+    const drawRoundedBar = (x: number, y: number, w: number, h: number, r: number) => {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        ctx.rect(x, y, w, h);
+      }
+      ctx.fill();
+    };
+
     const render = () => {
       const width = canvas.width;
       const height = canvas.height;
@@ -55,9 +65,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           grad.addColorStop(1, '#a855f7'); // violet-500
 
           ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.roundRect(x, y, barWidth, barHeight, 3);
-          ctx.fill();
+          drawRoundedBar(x, y, barWidth, barHeight, 3);
         }
       } else if (isSpeaking) {
         // AI Voice Spoken Response animated sine/pulsing waves
@@ -76,9 +84,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           grad.addColorStop(1, '#2dd4bf'); // teal-400
 
           ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.roundRect(x, y, barWidth, barHeight, 4);
-          ctx.fill();
+          drawRoundedBar(x, y, barWidth, barHeight, 4);
         }
       } else if (isRecording) {
         // Fallback recording visualizer when analyserNode is unavailable
@@ -92,9 +98,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           const y = (height - barHeight) / 2;
 
           ctx.fillStyle = '#2dd4bf';
-          ctx.beginPath();
-          ctx.roundRect(x, y, barWidth, barHeight, 3);
-          ctx.fill();
+          drawRoundedBar(x, y, barWidth, barHeight, 3);
         }
       } else {
         // Idle gentle breathing baseline
@@ -107,9 +111,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
           const y = (height - barHeight) / 2;
 
           ctx.fillStyle = 'rgba(148, 163, 184, 0.25)'; // slate-400 at 25%
-          ctx.beginPath();
-          ctx.roundRect(x, y, barWidth, barHeight, 2);
-          ctx.fill();
+          drawRoundedBar(x, y, barWidth, barHeight, 2);
         }
       }
 

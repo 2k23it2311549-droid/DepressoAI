@@ -78,38 +78,38 @@ export const Dashboard: React.FC = () => {
         </div>
 
         {/* Quick action buttons */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <Link
             to="/check-in"
-            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all"
+            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all btn-glow touch-press"
           >
             <ClipboardCheck className="w-4 h-4" />
             Mental health check-in
           </Link>
           <Link
             to="/face-analysis"
-            className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/25 transition-all"
+            className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/25 transition-all btn-glow touch-press"
           >
             <Camera className="w-4 h-4" />
             Face Analysis
           </Link>
           <Link
             to="/voice-companion"
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-violet-600 hover:from-teal-400 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-violet-600 hover:from-teal-400 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all btn-glow touch-press"
           >
             <Mic className="w-4 h-4" />
             Voice Companion
           </Link>
           <Link
             to="/text-analysis"
-            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all"
+            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all btn-glow touch-press"
           >
             <MessageSquare className="w-4 h-4" />
             Text Journaling
           </Link>
           <Link
             to="/mood-history"
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition-all flex items-center gap-2"
+            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition-all flex items-center gap-2 touch-press"
           >
             <Plus className="w-4 h-4" />
             Mood Log
@@ -120,9 +120,9 @@ export const Dashboard: React.FC = () => {
       {/* Mood Check-In & Today's Summary Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Quick Check-in Card */}
-        <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md flex flex-col justify-between">
+        <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl backdrop-blur-md flex flex-col justify-between transition-all hover:border-slate-700/80">
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h3 className="text-base font-bold text-white">
                   How are you feeling right now?
@@ -131,15 +131,15 @@ export const Dashboard: React.FC = () => {
                   Select your present feeling for a fast one-tap check-in.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-slate-400">
+              <div className="flex items-center gap-1.5 text-xs text-slate-400 self-start sm:self-auto">
                 <span>Intensity:</span>
                 {[1, 2, 3, 4, 5].map((lvl) => (
                   <button
                     key={lvl}
                     onClick={() => setQuickIntensity(lvl as MoodIntensity)}
-                    className={`w-6 h-6 rounded-md text-xs font-bold transition-colors ${
+                    className={`w-6 h-6 rounded-md text-xs font-bold transition-all touch-press ${
                       quickIntensity === lvl
-                        ? 'bg-violet-500 text-white'
+                        ? 'bg-violet-500 text-white shadow-sm shadow-violet-500/50 scale-105'
                         : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
                     }`}
                   >
@@ -149,7 +149,7 @@ export const Dashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-5 gap-3 mt-4">
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-3 mt-4">
               {quickMoodOptions.map((mood) => (
                 <EmotionCard
                   key={mood}

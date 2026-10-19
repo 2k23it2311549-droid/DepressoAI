@@ -20,9 +20,9 @@ export function EmotionCard({
   const bg = EMOTION_BG_COLORS[emotion];
 
   const sizes = {
-    sm: { card: 'p-3', emoji: 'text-2xl', label: 'text-xs' },
-    md: { card: 'p-4', emoji: 'text-3xl', label: 'text-sm' },
-    lg: { card: 'p-6', emoji: 'text-5xl', label: 'text-base' },
+    sm: { card: 'p-2 sm:p-3', emoji: 'text-xl sm:text-2xl', label: 'text-[11px] sm:text-xs' },
+    md: { card: 'p-2 sm:p-4', emoji: 'text-2xl sm:text-3xl', label: 'text-xs sm:text-sm' },
+    lg: { card: 'p-4 sm:p-6', emoji: 'text-3xl sm:text-5xl', label: 'text-sm sm:text-base' },
   };
 
   const s = sizes[size];
@@ -31,14 +31,14 @@ export function EmotionCard({
     <button
       onClick={onClick}
       className={`
-        ${s.card} rounded-2xl border transition-all duration-200 text-center w-full
-        ${bg} ${onClick ? 'cursor-pointer card-hover' : 'cursor-default'}
+        ${s.card} rounded-2xl border transition-all duration-200 text-center w-full touch-press
+        ${bg} ${onClick ? 'cursor-pointer card-hover active:scale-95' : 'cursor-default'}
         ${selected
-          ? 'border-2 shadow-lg scale-105'
-          : 'border-white/10 hover:border-white/20'
+          ? 'border-2 shadow-xl scale-[1.03] ring-2 ring-violet-500/30'
+          : 'border-white/10 hover:border-white/25 hover:shadow-md'
         }
       `}
-      style={selected ? { borderColor: color, boxShadow: `0 0 20px ${color}40` } : {}}
+      style={selected ? { borderColor: color, boxShadow: `0 0 22px ${color}50` } : {}}
       aria-pressed={selected}
       aria-label={`${label} emotion${confidence !== undefined ? ` with score ${Math.round(confidence * 100)}%` : ''}`}
     >

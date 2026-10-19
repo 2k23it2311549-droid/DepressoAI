@@ -26,39 +26,41 @@ const CustomTooltip = ({ active, payload }: any) => {
 
 export function MoodTrendChart({ data, height = 220 }: MoodTrendChartProps) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-        <defs>
-          <linearGradient id="moodGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-        <XAxis
-          dataKey="day"
-          tick={{ fill: '#64748b', fontSize: 11 }}
-          axisLine={false}
-          tickLine={false}
-        />
-        <YAxis
-          domain={[0, 5]}
-          ticks={[1, 2, 3, 4, 5]}
-          tick={{ fill: '#64748b', fontSize: 11 }}
-          axisLine={false}
-          tickLine={false}
-        />
-        <Tooltip content={<CustomTooltip />} />
-        <Area
-          type="monotone"
-          dataKey="mood"
-          stroke="#a78bfa"
-          strokeWidth={2.5}
-          fill="url(#moodGradient)"
-          dot={{ fill: '#a78bfa', r: 4, strokeWidth: 0 }}
-          activeDot={{ r: 6, fill: '#a78bfa', strokeWidth: 2, stroke: '#1e1b4b' }}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
+    <div className="w-full min-w-0" style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
+          <defs>
+            <linearGradient id="moodGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+          <XAxis
+            dataKey="day"
+            tick={{ fill: '#64748b', fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            domain={[0, 5]}
+            ticks={[1, 2, 3, 4, 5]}
+            tick={{ fill: '#64748b', fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <Tooltip content={<CustomTooltip />} />
+          <Area
+            type="monotone"
+            dataKey="mood"
+            stroke="#a78bfa"
+            strokeWidth={2.5}
+            fill="url(#moodGradient)"
+            dot={{ fill: '#a78bfa', r: 4, strokeWidth: 0 }}
+            activeDot={{ r: 6, fill: '#a78bfa', strokeWidth: 2, stroke: '#1e1b4b' }}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

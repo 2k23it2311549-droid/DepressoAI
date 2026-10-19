@@ -32,32 +32,34 @@ const renderCustomLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent
 
 export function EmotionDistributionChart({ data, height = 280 }: EmotionDistributionChartProps) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <PieChart>
-        <Pie
-          data={data}
-          cx="50%"
-          cy="45%"
-          outerRadius={90}
-          innerRadius={45}
-          dataKey="value"
-          nameKey="label"
-          labelLine={false}
-          label={renderCustomLabel}
-        >
-          {data.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
-          ))}
-        </Pie>
-        <Tooltip content={<CustomTooltip />} />
-        <Legend
-          iconType="circle"
-          iconSize={8}
-          formatter={(value: string) => (
-            <span style={{ color: '#94a3b8', fontSize: 12 }}>{value}</span>
-          )}
-        />
-      </PieChart>
-    </ResponsiveContainer>
+    <div className="w-full min-w-0" style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            cx="50%"
+            cy="45%"
+            outerRadius={90}
+            innerRadius={45}
+            dataKey="value"
+            nameKey="label"
+            labelLine={false}
+            label={renderCustomLabel}
+          >
+            {data.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
+            ))}
+          </Pie>
+          <Tooltip content={<CustomTooltip />} />
+          <Legend
+            iconType="circle"
+            iconSize={8}
+            formatter={(value: string) => (
+              <span style={{ color: '#94a3b8', fontSize: 12 }}>{value}</span>
+            )}
+          />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

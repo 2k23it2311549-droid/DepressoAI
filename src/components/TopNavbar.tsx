@@ -32,7 +32,7 @@ export function TopNavbar() {
       <div className="flex items-center gap-3">
         <button
           onClick={toggleSidebar}
-          className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/5 transition-colors lg:hidden"
+          className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/5 transition-all lg:hidden touch-press active:scale-90"
           aria-label="Toggle sidebar"
         >
           <Menu className="w-5 h-5" />
@@ -49,7 +49,7 @@ export function TopNavbar() {
         {/* Theme toggle */}
         <button
           onClick={toggleTheme}
-          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/5 border border-transparent hover:border-[var(--border-subtle)] transition-all cursor-pointer relative group flex items-center justify-center"
+          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/5 border border-transparent hover:border-[var(--border-subtle)] transition-all cursor-pointer relative group flex items-center justify-center touch-press active:scale-90"
           aria-label={`Switch to ${settings.theme === 'dark' ? 'light' : 'dark'} mode`}
           title={`Theme: currently ${settings.theme}. Click to switch.`}
         >
@@ -64,13 +64,13 @@ export function TopNavbar() {
         <div className="relative">
           <button
             onClick={() => { setShowNotifs(p => !p); setShowProfile(false); }}
-            className="relative p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+            className="relative p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all touch-press active:scale-90"
             aria-label={`Notifications (${unreadCount} unread)`}
             aria-expanded={showNotifs}
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-violet-500 text-white text-[9px] font-bold flex items-center justify-center">
+              <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-violet-500 text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
                 {unreadCount}
               </span>
             )}

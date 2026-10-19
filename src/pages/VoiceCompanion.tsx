@@ -238,27 +238,35 @@ export const VoiceCompanion: React.FC = () => {
                 />
               </div>
 
-              {/* Primary Record Action Button */}
+              {/* Primary Record Action Button with Animated Radar Rings */}
               <div className="flex items-center gap-4">
-                {!recState.isRecording ? (
-                  <button
-                    onClick={startRecording}
-                    className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-teal-500 to-violet-600 hover:from-teal-400 hover:to-violet-500 text-white flex items-center justify-center shadow-xl shadow-teal-500/20 transition-all transform hover:scale-105 active:scale-95 cursor-pointer"
-                    title="Start Voice Recording"
-                    aria-label="Start Voice Recording"
-                  >
-                    <Mic className="w-7 h-7" />
-                  </button>
-                ) : (
-                  <button
-                    onClick={stopRecording}
-                    className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white flex items-center justify-center shadow-xl shadow-rose-500/30 transition-all animate-pulse transform hover:scale-105 active:scale-95 cursor-pointer"
-                    title="Stop Recording"
-                    aria-label="Stop Recording"
-                  >
-                    <Square className="w-6 h-6 fill-current" />
-                  </button>
-                )}
+                <div className="relative flex items-center justify-center">
+                  {recState.isRecording && (
+                    <>
+                      <div className="absolute inset-0 -m-2 rounded-2xl bg-rose-500/40 animate-radar pointer-events-none" />
+                      <div className="absolute inset-0 -m-5 rounded-2xl bg-rose-500/20 animate-radar [animation-delay:0.6s] pointer-events-none" />
+                    </>
+                  )}
+                  {!recState.isRecording ? (
+                    <button
+                      onClick={startRecording}
+                      className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-tr from-teal-500 to-violet-600 hover:from-teal-400 hover:to-violet-500 text-white flex items-center justify-center shadow-xl shadow-teal-500/25 transition-all transform hover:scale-105 active:scale-95 cursor-pointer btn-glow touch-press relative z-10"
+                      title="Start Voice Recording"
+                      aria-label="Start Voice Recording"
+                    >
+                      <Mic className="w-7 h-7 sm:w-8 sm:h-8" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={stopRecording}
+                      className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-tr from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white flex items-center justify-center shadow-xl shadow-rose-500/30 transition-all transform hover:scale-105 active:scale-95 cursor-pointer relative z-10 touch-press"
+                      title="Stop Recording"
+                      aria-label="Stop Recording"
+                    >
+                      <Square className="w-6 h-6 sm:w-7 sm:h-7 fill-current" />
+                    </button>
+                  )}
+                </div>
 
                 {recState.audioUrl && !recState.isRecording && (
                   <button

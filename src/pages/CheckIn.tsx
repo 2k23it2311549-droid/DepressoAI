@@ -173,7 +173,7 @@ export function CheckIn() {
               <p className="mt-2 font-semibold text-white">{question.text}</p>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 {OPTIONS.map((option) => (
-                  <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition-colors ${answers[question.id] === option.value ? 'border-violet-400 bg-violet-500/15 text-white' : 'border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500'}`}>
+                  <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition-all touch-press active:scale-[0.98] ${answers[question.id] === option.value ? 'border-violet-400 bg-violet-500/15 text-white shadow-sm shadow-violet-500/20 font-medium' : 'border-slate-700 bg-slate-950/40 text-slate-300 hover:border-slate-500 hover:bg-slate-900/50'}`}>
                     <input
                       type="radio"
                       name={question.id}
@@ -191,7 +191,7 @@ export function CheckIn() {
           <button
             type="submit"
             disabled={answeredCount !== QUESTIONS.length}
-            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white transition-all hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50 btn-glow touch-press shadow-lg shadow-violet-600/25"
           >
             See my check-in <ArrowRight className="w-4 h-4" />
           </button>

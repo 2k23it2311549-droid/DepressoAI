@@ -1,5 +1,6 @@
 import { Sidebar } from '../components/Sidebar';
 import { TopNavbar } from '../components/TopNavbar';
+import { BottomNav } from '../components/BottomNav';
 import { ToastNotification } from '../components/ToastNotification';
 import { DEMO_MODE } from '../services/api';
 
@@ -10,17 +11,19 @@ interface AppLayoutProps {
 export function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="flex h-screen app-shell overflow-hidden relative">
-      {/* Ambient background aura */}
+      {/* Ambient background aura & floating orbs */}
       <div className="ambient-glow" aria-hidden="true" />
+      <div className="ambient-orb orb-1 hidden md:block" aria-hidden="true" />
+      <div className="ambient-orb orb-2 hidden md:block" aria-hidden="true" />
 
-      {/* Sidebar */}
+      {/* Sidebar for Laptop/Desktop & Mobile drawer */}
       <Sidebar />
 
-      {/* Main content */}
+      {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative z-10">
         <TopNavbar />
         <main
-          className="flex-1 overflow-y-auto p-4 lg:p-6"
+          className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 pb-24 lg:pb-6 scroll-smooth"
           id="main-content"
           aria-label="Main content"
         >
@@ -35,6 +38,9 @@ export function AppLayout({ children }: AppLayoutProps) {
           </footer>
         </main>
       </div>
+
+      {/* Mobile/Tablet Bottom Navigation Dock */}
+      <BottomNav />
 
       {/* Toast notifications */}
       <ToastNotification />
