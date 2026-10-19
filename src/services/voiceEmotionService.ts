@@ -64,7 +64,7 @@ export async function analyzeVoice(
 
   if (cleanTranscript.length >= 3) {
     onProgress?.('Evaluating vocal sentiment with on-device model…');
-    // Leverage the on-device DistilRoBERTa emotion worker
+    // Leverage the on-device neural emotion worker
     const textResult = await analyzeText(cleanTranscript, onProgress);
     dominantEmotion = textResult.dominantEmotion;
     emotions = textResult.emotions;

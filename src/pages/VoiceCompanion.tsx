@@ -180,7 +180,7 @@ export const VoiceCompanion: React.FC = () => {
               AI Voice Companion
             </span>
             <span className="text-xs text-slate-400">
-              • On-device DistilRoBERTa + Natural Spoken Voice
+              • On-device Neural Model + Natural Spoken Voice
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
@@ -192,8 +192,8 @@ export const VoiceCompanion: React.FC = () => {
         </div>
 
         <a
-          href="/DistilRoBERTa_Emotion_Model_Educational_Whitepaper.pdf"
-          download="DistilRoBERTa_Emotion_Model_Educational_Whitepaper.pdf"
+          href="/Emotion_Model_Educational_Whitepaper.pdf"
+          download="Emotion_Model_Educational_Whitepaper.pdf"
           className="self-start sm:self-center px-4 py-2.5 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-500/30 text-xs font-semibold transition-all flex items-center gap-2 shadow-sm shrink-0 cursor-pointer"
           title="Download the full educational whitepaper & model card PDF"
         >

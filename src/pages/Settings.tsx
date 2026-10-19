@@ -321,7 +321,7 @@ export const Settings: React.FC = () => {
                   Text Emotion Model
                 </span>
                 <span>
-                  Quantized DistilRoBERTa emotion classifier. Text stays in the browser and is not sent to the analysis API.
+                  Quantized on-device neural emotion classifier. Text stays in the browser and is not sent to the analysis API.
                 </span>
               </div>
             </div>
