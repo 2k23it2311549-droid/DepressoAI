@@ -89,13 +89,16 @@ export function Sidebar() {
         </nav>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[var(--border-subtle)]">
+        <div className="p-4 border-t border-[var(--border-subtle)] space-y-2">
           <div className="p-3.5 rounded-2xl bg-gradient-to-br from-violet-500/10 via-transparent to-teal-500/10 border border-[var(--border-subtle)]">
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               🛡️ <strong className="text-slate-800 dark:text-slate-300">Privacy first</strong><br />
               AI labels are estimates, not diagnoses. Demo entries stay on this device.
             </p>
           </div>
+          <p className="text-[10px] text-center text-slate-500 dark:text-slate-500 font-medium">
+            Made by Naitik, Shubhendu, and Mohit
+          </p>
         </div>
       </aside>
     </>

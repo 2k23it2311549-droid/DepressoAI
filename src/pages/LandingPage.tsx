@@ -417,9 +417,14 @@ export const LandingPage: React.FC = () => {
             </Link>
           </div>
 
-          <p className="text-[11px] text-slate-600">
-            © 2026 EmotionVision AI. Built for demo & academic demonstration.
-          </p>
+          <div className="flex flex-col sm:items-end gap-1 text-center sm:text-right">
+            <p className="text-[11px] text-slate-600">
+              © 2026 EmotionVision AI. Built for demo & academic demonstration.
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Made by <span className="text-slate-400 font-medium">Naitik</span>, <span className="text-slate-400 font-medium">Shubhendu</span>, and <span className="text-slate-400 font-medium">Mohit</span>
+            </p>
+          </div>
         </div>
       </footer>
     </div>

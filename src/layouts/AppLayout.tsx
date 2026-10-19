@@ -30,6 +30,9 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
           )}
           {children}
+          <footer className="mt-8 pt-4 pb-2 text-center text-[11px] text-slate-500 dark:text-slate-500 font-medium">
+            Made by Naitik, Shubhendu, and Mohit
+          </footer>
         </main>
       </div>
 
