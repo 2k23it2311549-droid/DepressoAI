@@ -1,0 +1,305 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ClipboardCheck,
+  Camera,
+  MessageSquare,
+  Mic,
+  ArrowRight,
+  Plus,
+  CheckCircle,
+} from 'lucide-react';
+import { useApp } from '../context/useApp';
+import { useMoodHistory } from '../hooks/useMoodHistory';
+import { mockWellnessActivities } from '../data/mockData';
+import { EmotionCard } from '../components/EmotionCard';
+import { MoodTrendChart } from '../components/MoodTrendChart';
+import { EmotionDistributionChart } from '../components/EmotionDistributionChart';
+import { WellnessTipCard } from '../components/WellnessTipCard';
+import { getTimeOfDay, EMOTION_LABELS, EMOTION_EMOJIS, EMOTION_COLORS, formatRelativeTime } from '../utils/emotionUtils';
+import type { EmotionLabel, MoodIntensity } from '../types';
+
+export const Dashboard: React.FC = () => {
+  const { addToast, profileName } = useApp();
+  const { entries, addEntry } = useMoodHistory();
+  const [selectedQuickMood, setSelectedQuickMood] = useState<EmotionLabel | null>(null);
+  const [quickIntensity, setQuickIntensity] = useState<MoodIntensity>(3);
+
+  const quickMoodOptions: EmotionLabel[] = ['happy', 'calm', 'neutral', 'anxious', 'sad'];
+
+  const handleQuickCheckin = (mood: EmotionLabel) => {
+    const entry = addEntry(mood, quickIntensity, 'Quick daily dashboard check-in');
+    if (!entry) {
+      addToast('Mood history saving is off. Turn it on in Settings to keep this check-in.', 'warning');
+      return;
+    }
+    setSelectedQuickMood(mood);
+    addToast(`Recorded feeling ${EMOTION_LABELS[mood]} on this device.`, 'success');
+  };
+
+  const timeOfDay = getTimeOfDay();
+  const latestEntry = entries[0];
+  const trendData = entries.slice(0, 14).reverse().map((entry) => ({
+    day: new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    date: new Date(entry.timestamp).toLocaleString(),
+    mood: entry.intensity,
+    emotion: entry.mood,
+  }));
+  const emotionCounts = entries.reduce<Partial<Record<EmotionLabel, number>>>((counts, entry) => {
+    counts[entry.mood] = (counts[entry.mood] ?? 0) + 1;
+    return counts;
+  }, {});
+  const emotionDistribution = Object.entries(emotionCounts).map(([emotion, count]) => ({
+    label: EMOTION_LABELS[emotion as EmotionLabel],
+    value: Math.round((count / entries.length) * 100),
+    color: EMOTION_COLORS[emotion as EmotionLabel],
+  }));
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-8 animate-fade-in-up">
+      {/* Welcome Banner */}
+      <div className="rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-violet-900/40 via-slate-900 to-teal-900/30 border border-slate-700/60 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold tracking-wide uppercase">
+              Wellness Dashboard
+            </span>
+            <div className="flex items-center gap-1 text-xs text-teal-300 font-medium">
+              <CheckCircle className="w-3.5 h-3.5" />
+              <span>{entries.length} local check-in{entries.length === 1 ? '' : 's'}</span>
+            </div>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+            Good {timeOfDay}, {profileName} 👋
+          </h1>
+          <p className="text-sm text-slate-300 mt-1 max-w-xl">
+            Take a moment to center yourself. Let’s explore your emotions and find calming balance today.
+          </p>
+        </div>
+
+        {/* Quick action buttons */}
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/check-in"
+            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all"
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            Mental health check-in
+          </Link>
+          <Link
+            to="/face-analysis"
+            className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-violet-600/25 transition-all"
+          >
+            <Camera className="w-4 h-4" />
+            Face Analysis
+          </Link>
+          <Link
+            to="/voice-companion"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-violet-600 hover:from-teal-400 hover:to-violet-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-500/25 transition-all"
+          >
+            <Mic className="w-4 h-4" />
+            Voice Companion
+          </Link>
+          <Link
+            to="/text-analysis"
+            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all"
+          >
+            <MessageSquare className="w-4 h-4" />
+            Text Journaling
+          </Link>
+          <Link
+            to="/mood-history"
+            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition-all flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Mood Log
+          </Link>
+        </div>
+      </div>
+
+      {/* Mood Check-In & Today's Summary Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Quick Check-in Card */}
+        <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  How are you feeling right now?
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Select your present feeling for a fast one-tap check-in.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                <span>Intensity:</span>
+                {[1, 2, 3, 4, 5].map((lvl) => (
+                  <button
+                    key={lvl}
+                    onClick={() => setQuickIntensity(lvl as MoodIntensity)}
+                    className={`w-6 h-6 rounded-md text-xs font-bold transition-colors ${
+                      quickIntensity === lvl
+                        ? 'bg-violet-500 text-white'
+                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-5 gap-3 mt-4">
+              {quickMoodOptions.map((mood) => (
+                <EmotionCard
+                  key={mood}
+                  emotion={mood}
+                  size="md"
+                  selected={selectedQuickMood === mood}
+                  onClick={() => handleQuickCheckin(mood)}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+            <span>Prefer a deeper reflection?</span>
+            <Link
+              to="/text-analysis"
+              className="text-teal-400 hover:text-teal-300 font-semibold flex items-center gap-1"
+            >
+              Try guided journaling <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Today's Mood Summary */}
+        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-white">Latest Mood Status</h3>
+                <span className="text-xs font-medium text-teal-400 bg-teal-400/10 px-2 py-0.5 rounded-full border border-teal-400/20">
+                On this device
+              </span>
+            </div>
+
+            {latestEntry ? (
+              <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 text-center">
+                <span className="text-5xl block mb-2 filter drop-shadow">
+                  {EMOTION_EMOJIS[latestEntry.mood]}
+                </span>
+                <h4 className="text-xl font-bold text-white capitalize">
+                  {latestEntry.mood}
+                </h4>
+                <p className="text-xs text-slate-400 mt-1">
+                  Intensity: {latestEntry.intensity}/5 • {formatRelativeTime(latestEntry.timestamp)}
+                </p>
+                {latestEntry.notes && (
+                  <p className="text-xs italic text-slate-300 mt-3 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 text-left">
+                    "{latestEntry.notes}"
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-400 py-8 text-center">
+                No entries recorded today yet.
+              </p>
+            )}
+          </div>
+
+          <Link
+            to="/mood-history"
+            className="mt-4 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold text-center block transition-colors border border-slate-700/60"
+          >
+            Review Mood Timeline
+          </Link>
+        </div>
+      </div>
+
+      {/* Analytics Visualization Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Weekly Mood Trend */}
+        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-base font-bold text-white">Your Mood Trend</h3>
+              <p className="text-xs text-slate-400">Latest 14 locally saved check-ins</p>
+            </div>
+            <span className="text-xs text-slate-400 bg-slate-800 px-2.5 py-1 rounded-lg">
+              Intensity (1-5)
+            </span>
+          </div>
+          {trendData.length > 0
+            ? <MoodTrendChart data={trendData} height={230} />
+            : <p className="py-20 text-center text-sm text-slate-500">Your saved mood check-ins will appear here.</p>}
+        </div>
+
+        {/* Emotion Distribution */}
+        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-base font-bold text-white">Your Emotion Breakdown</h3>
+              <p className="text-xs text-slate-400">Based on mood entries saved on this device</p>
+            </div>
+            <span className="text-xs text-slate-400 bg-slate-800 px-2.5 py-1 rounded-lg">
+              {entries.length} entr{entries.length === 1 ? 'y' : 'ies'}
+            </span>
+          </div>
+          {emotionDistribution.length > 0
+            ? <EmotionDistributionChart data={emotionDistribution} height={230} />
+            : <p className="py-20 text-center text-sm text-slate-500">Add a mood check-in to build your local breakdown.</p>}
+        </div>
+      </div>
+
+      {/* Daily Wellness Tip Card */}
+      <WellnessTipCard />
+
+      {/* Recommended Self-Care Activities */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-white">Recommended Self-Care</h3>
+            <p className="text-xs text-slate-400">
+              Guided practices you can try at your own pace
+            </p>
+          </div>
+          <Link
+            to="/wellness"
+            className="text-xs font-semibold text-teal-400 hover:text-teal-300 flex items-center gap-1"
+          >
+            See all exercises <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          {mockWellnessActivities.slice(0, 3).map((act) => (
+            <div
+              key={act.id}
+              className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition-all flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-2xl">{act.emoji}</span>
+                  <span className="text-[11px] font-semibold text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">
+                    {act.duration}
+                  </span>
+                </div>
+                <h4 className="text-sm font-bold text-white mb-1">{act.title}</h4>
+                <p className="text-xs text-slate-400 leading-relaxed mb-4 line-clamp-2">
+                  {act.description}
+                </p>
+              </div>
+
+              <Link
+                to="/wellness"
+                className="w-full py-2 rounded-xl bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 hover:text-white border border-violet-500/30 text-xs font-semibold text-center transition-all"
+              >
+                Start Practice
+              </Link>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

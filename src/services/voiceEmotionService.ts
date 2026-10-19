@@ -1,0 +1,107 @@
+import type { EmotionLabel, VoiceAnalysisResult } from '../types';
+import { analyzeText } from './textAnalysisService';
+import { emotionSelfCareSuggestions } from '../data/mockData';
+import type { VoiceMetrics } from '../hooks/useVoiceRecorder';
+
+// Empathetic Spoken Reflections by dominant emotion
+const EMPATHETIC_SPOKEN_REFLECTIONS: Record<EmotionLabel, (text: string, tone: string) => string> = {
+  happy: (_text, tone) =>
+    `I can hear genuine warmth and brightness in your voice. With a ${tone.toLowerCase()} cadence, your words reflect celebration and positive momentum. Take a moment to savor this feeling and acknowledge what went well!`,
+
+  sad: (_text, tone) =>
+    `I hear gentle vulnerability and quiet fatigue in your voice. Speaking in a ${tone.toLowerCase()} tone, it sounds like you have been carrying quite a bit of weight lately. Remember that you don't have to carry everything all at once. Please give yourself permission to rest and take things one small, kind step at a time.`,
+
+  angry: (_text, tone) =>
+    `I notice strong conviction and intensity in your words. Your voice carries a ${tone.toLowerCase()} charge, and your feelings are completely valid. When anger or frustration arises, it often points to a boundary that was crossed or something you deeply care about. Let's take a slow breath together and decide how best to direct this energy.`,
+
+  fearful: (_text, tone) =>
+    `I hear a quickened, cautious cadence in your voice, indicating uncertainty or worry. With a ${tone.toLowerCase()} tone, it's natural for your nervous system to be on high alert. Let's bring attention back to the present moment: feel your feet firmly planted on the ground, inhale slowly for four seconds, and exhale for six. You are safe in this moment.`,
+
+  surprised: (_text, _tone) =>
+    `I detect surprise and unexpected revelation in your voice! That sudden shift in your tone shows something shifted your perspective. Give yourself a moment to process the new information before deciding your next move.`,
+
+  neutral: (_text, tone) =>
+    `Your voice sounds grounded, clear, and steady. With a ${tone.toLowerCase()} tone, you are in a balanced headspace. This is a wonderful state for focused creative work, quiet planning, or simply checking in with your personal intentions for the day.`,
+
+  disgusted: (_text, tone) =>
+    `I hear clear dissonance and discomfort in your voice. That ${tone.toLowerCase()} tone signals that something clashed with your values or standards. Acknowledging that boundary is the first step toward finding balance again.`,
+
+  anxious: (_text, _tone) =>
+    `I hear tension and rapid momentum in your voice. Remember: thoughts are not always facts, and you don't need to resolve everything today. Take a pause with me, release your shoulders away from your ears, and breathe gently.`,
+
+  excited: (_text, _tone) =>
+    `There is wonderful energy and enthusiasm in your spoken reflection! That vibrant tone is contagious. Channel this drive into whatever brings you joy today!`,
+
+  calm: (_text, _tone) =>
+    `Your voice carries a soothing, grounded peace. Speaking with such centered presence is restorative for both your mind and body. Cherish this serene state.`,
+};
+
+export async function analyzeVoice(
+  transcript: string,
+  metrics?: VoiceMetrics | null,
+  onProgress?: (message: string) => void,
+): Promise<VoiceAnalysisResult> {
+  const cleanTranscript = transcript.trim();
+  if (cleanTranscript.length < 3) {
+    throw new Error('Please speak a few words or select a sample voice prompt to analyze.');
+  }
+
+  onProgress?.('Evaluating vocal sentiment with on-device model…');
+
+  // Leverage the on-device DistilRoBERTa emotion worker
+  const textResult = await analyzeText(cleanTranscript, onProgress);
+
+  onProgress?.('Synthesizing acoustic tone and empathetic reflection…');
+
+  // Derive acoustic characteristics
+  const duration = metrics?.durationSeconds || Math.max(2, Math.round(cleanTranscript.split(/\s+/).length / 2.2));
+  const wpm = metrics?.speechRateWpm || Math.round((cleanTranscript.split(/\s+/).length / duration) * 60);
+  const vocalEnergy = metrics?.vocalEnergy || (wpm > 150 ? 'Expressive & Energetic' : wpm < 105 ? 'Soft & Gentle' : 'Balanced & Steady');
+
+  let acousticTone = 'Balanced & Steady';
+  if (wpm < 100 && vocalEnergy === 'Soft & Gentle') {
+    acousticTone = 'Soft & Contemplative';
+  } else if (wpm > 145 && vocalEnergy === 'Expressive & Energetic') {
+    acousticTone = 'Dynamic & Urgent';
+  } else if (textResult.dominantEmotion === 'happy' || textResult.dominantEmotion === 'excited') {
+    acousticTone = 'Bright & Uplifting';
+  } else if (textResult.dominantEmotion === 'sad' || textResult.dominantEmotion === 'fearful') {
+    acousticTone = 'Quiet & Reflective';
+  } else if (textResult.dominantEmotion === 'angry') {
+    acousticTone = 'Intense & Focused';
+  }
+
+  const speechRateFormatted = `${wpm} WPM (${wpm < 110 ? 'Deliberate' : wpm > 150 ? 'Brisk' : 'Natural'})`;
+
+  // Generate Empathetic AI Companion Reflection
+  const reflectionGenerator = EMPATHETIC_SPOKEN_REFLECTIONS[textResult.dominantEmotion] || EMPATHETIC_SPOKEN_REFLECTIONS.neutral;
+  const spokenReflection = reflectionGenerator(cleanTranscript, acousticTone);
+
+  // Wellness tip
+  const tips = emotionSelfCareSuggestions[textResult.dominantEmotion] || emotionSelfCareSuggestions.neutral || [];
+  const wellnessTip = tips[0] || 'Take three mindful breaths to reconnect with your center.';
+
+  // Key themes from words
+  const words = cleanTranscript.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/);
+  const stopWords = new Set(['the', 'and', 'to', 'a', 'i', 'was', 'in', 'it', 'my', 'that', 'for', 'of', 'me', 'with', 'on', 'at', 'but', 'is', 'am', 'so', 'been', 'about', 'just']);
+  const meaningful = words.filter(w => w.length > 3 && !stopWords.has(w));
+  const uniqueThemes = Array.from(new Set(meaningful)).slice(0, 4);
+
+  return {
+    id: `voice-${Date.now()}`,
+    timestamp: new Date().toISOString(),
+    transcript: cleanTranscript,
+    dominantEmotion: textResult.dominantEmotion,
+    emotions: textResult.emotions,
+    confidence: textResult.emotions[0]?.confidence || 0.85,
+    acousticTone,
+    speechRate: speechRateFormatted,
+    vocalEnergy,
+    keyThemes: uniqueThemes.length > 0 ? uniqueThemes : ['self-reflection', 'daily-checkin'],
+    spokenReflection,
+    wellnessTip,
+    disclaimer: 'Voice emotion models analyze spoken sentiment and cadence as estimates. They do not constitute a clinical assessment or medical evaluation.',
+    isDemo: false,
+    audioDurationSeconds: duration,
+  };
+}

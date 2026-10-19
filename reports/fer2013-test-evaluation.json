@@ -1,0 +1,134 @@
+{
+  "model": {
+    "id": "onnx-community/face-emotion-detection-ONNX",
+    "revision": "905691b2f5f19e65b2dc909b01f0451a2e81d963",
+    "dtype": "uint8"
+  },
+  "dataset": "FER2013",
+  "split": "FER2013 test mirror",
+  "preprocessing": "JPEG images from the FER2013 test mirror decoded to RGB; model processor resizes and normalizes to 224x224",
+  "metrics": {
+    "sampleCount": 7178,
+    "accuracy": 0.6897464474784062,
+    "macroF1": 0.6655014069685156,
+    "balancedAccuracy": 0.6640783322599336,
+    "perClass": [
+      {
+        "label": "angry",
+        "support": 958,
+        "precision": 0.5825335892514395,
+        "recall": 0.6336116910229646,
+        "f1": 0.607
+      },
+      {
+        "label": "disgust",
+        "support": 111,
+        "precision": 0.5929203539823009,
+        "recall": 0.6036036036036037,
+        "f1": 0.5982142857142858
+      },
+      {
+        "label": "fear",
+        "support": 1024,
+        "precision": 0.6450662739322534,
+        "recall": 0.427734375,
+        "f1": 0.5143863769817969
+      },
+      {
+        "label": "happy",
+        "support": 1774,
+        "precision": 0.9136094674556213,
+        "recall": 0.8703494926719278,
+        "f1": 0.8914549653579676
+      },
+      {
+        "label": "sad",
+        "support": 1247,
+        "precision": 0.4926027397260274,
+        "recall": 0.7209302325581395,
+        "f1": 0.5852864583333334
+      },
+      {
+        "label": "surprise",
+        "support": 831,
+        "precision": 0.8339622641509434,
+        "recall": 0.7978339350180506,
+        "f1": 0.8154981549815499
+      },
+      {
+        "label": "neutral",
+        "support": 1233,
+        "precision": 0.7088974854932302,
+        "recall": 0.5944849959448499,
+        "f1": 0.6466696074106749
+      }
+    ],
+    "confusionMatrix": {
+      "angry": {
+        "angry": 607,
+        "disgust": 23,
+        "fear": 65,
+        "happy": 23,
+        "sad": 179,
+        "surprise": 14,
+        "neutral": 47
+      },
+      "disgust": {
+        "angry": 27,
+        "disgust": 67,
+        "fear": 4,
+        "happy": 1,
+        "sad": 10,
+        "surprise": 1,
+        "neutral": 1
+      },
+      "fear": {
+        "angry": 126,
+        "disgust": 9,
+        "fear": 438,
+        "happy": 15,
+        "sad": 325,
+        "surprise": 62,
+        "neutral": 49
+      },
+      "happy": {
+        "angry": 38,
+        "disgust": 1,
+        "fear": 24,
+        "happy": 1544,
+        "sad": 48,
+        "surprise": 33,
+        "neutral": 86
+      },
+      "sad": {
+        "angry": 141,
+        "disgust": 8,
+        "fear": 55,
+        "happy": 27,
+        "sad": 899,
+        "surprise": 12,
+        "neutral": 105
+      },
+      "surprise": {
+        "angry": 35,
+        "disgust": 3,
+        "fear": 67,
+        "happy": 29,
+        "sad": 21,
+        "surprise": 663,
+        "neutral": 13
+      },
+      "neutral": {
+        "angry": 68,
+        "disgust": 2,
+        "fear": 26,
+        "happy": 51,
+        "sad": 343,
+        "surprise": 10,
+        "neutral": 733
+      }
+    }
+  },
+  "datasetSource": "Jeneral/fer-2013 test mirror",
+  "evaluationScope": "Classifier-only evaluation on pre-cropped FER2013 faces; does not measure MediaPipe face detection, real-photo cropping, or performance outside FER2013."
+}

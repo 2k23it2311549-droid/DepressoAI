@@ -1,0 +1,132 @@
+{
+  "model": "abhilash88/face-emotion-detection",
+  "seed": 2026,
+  "classWeights": [
+    1.0101009607315063,
+    9.090909004211426,
+    1.1494252681732178,
+    0.5586591958999634,
+    0.7722007632255554,
+    1.3071895837783813,
+    0.8474576473236084
+  ],
+  "baselineValidation": {
+    "accuracy": 0.9428571462631226,
+    "macroF1": 0.9442604780197144,
+    "balancedAccuracy": 0.9454212784767151,
+    "perClass": {
+      "angry": {
+        "precision": 0.9666666388511658,
+        "recall": 0.8700000047683716,
+        "f1": 0.9157894849777222,
+        "support": 100
+      },
+      "disgust": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 44
+      },
+      "fear": {
+        "precision": 0.9247311949729919,
+        "recall": 0.8600000143051147,
+        "f1": 0.8911917209625244,
+        "support": 100
+      },
+      "happy": {
+        "precision": 0.9934210777282715,
+        "recall": 0.9679487347602844,
+        "f1": 0.9805195331573486,
+        "support": 156
+      },
+      "sad": {
+        "precision": 0.8558558821678162,
+        "recall": 0.949999988079071,
+        "f1": 0.900473952293396,
+        "support": 100
+      },
+      "surprise": {
+        "precision": 0.9345794320106506,
+        "recall": 1.0,
+        "f1": 0.966183602809906,
+        "support": 100
+      },
+      "neutral": {
+        "precision": 0.9417475461959839,
+        "recall": 0.9700000286102295,
+        "f1": 0.9556649923324585,
+        "support": 100
+      }
+    }
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "meanTrainLoss": 0.25154441027817404,
+      "validation": {
+        "accuracy": 0.9428571462631226,
+        "macroF1": 0.9441995620727539,
+        "balancedAccuracy": 0.9454212784767151,
+        "perClass": {
+          "angry": {
+            "precision": 0.9666666388511658,
+            "recall": 0.8700000047683716,
+            "f1": 0.9157894849777222,
+            "support": 100
+          },
+          "disgust": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 44
+          },
+          "fear": {
+            "precision": 0.914893627166748,
+            "recall": 0.8600000143051147,
+            "f1": 0.8865979909896851,
+            "support": 100
+          },
+          "happy": {
+            "precision": 0.9934210777282715,
+            "recall": 0.9679487347602844,
+            "f1": 0.9805195331573486,
+            "support": 156
+          },
+          "sad": {
+            "precision": 0.8623853325843811,
+            "recall": 0.9399999976158142,
+            "f1": 0.89952152967453,
+            "support": 100
+          },
+          "surprise": {
+            "precision": 0.9345794320106506,
+            "recall": 1.0,
+            "f1": 0.966183602809906,
+            "support": 100
+          },
+          "neutral": {
+            "precision": 0.942307710647583,
+            "recall": 0.9800000190734863,
+            "f1": 0.9607843160629272,
+            "support": 100
+          }
+        }
+      }
+    }
+  ],
+  "trainingSampleCount": 1400,
+  "validationSampleCount": 700,
+  "trainingClassCounts": {
+    "angry": 198,
+    "disgust": 22,
+    "fear": 174,
+    "happy": 358,
+    "neutral": 236,
+    "sad": 259,
+    "surprise": 153
+  },
+  "epochsRequested": 1,
+  "batchSize": 16,
+  "device": "cpu",
+  "fullFinetune": false
+}

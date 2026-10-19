@@ -1,0 +1,244 @@
+{
+  "dataset": "FER2013 test mirror (stratified sample)",
+  "baselineModel": "abhilash88/face-emotion-detection",
+  "candidateCheckpoint": "weighted-vit-head",
+  "perClassSampleLimit": 100,
+  "metrics": {
+    "baseline": {
+      "sampleCount": 700,
+      "accuracy": 0.6985714435577393,
+      "macroF1": 0.6993769407272339,
+      "balancedAccuracy": 0.6985713839530945,
+      "perClass": {
+        "angry": {
+          "support": 100,
+          "precision": 0.6100000143051147,
+          "recall": 0.6100000143051147,
+          "f1": 0.6100000143051147
+        },
+        "disgust": {
+          "support": 100,
+          "precision": 0.9841269850730896,
+          "recall": 0.6200000047683716,
+          "f1": 0.7607362270355225
+        },
+        "fear": {
+          "support": 100,
+          "precision": 0.5164835453033447,
+          "recall": 0.4699999988079071,
+          "f1": 0.4921465814113617
+        },
+        "happy": {
+          "support": 100,
+          "precision": 0.8811880946159363,
+          "recall": 0.8899999856948853,
+          "f1": 0.8855721950531006
+        },
+        "sad": {
+          "support": 100,
+          "precision": 0.5703125,
+          "recall": 0.7300000190734863,
+          "f1": 0.640350878238678
+        },
+        "surprise": {
+          "support": 100,
+          "precision": 0.7850467562675476,
+          "recall": 0.8399999737739563,
+          "f1": 0.8115942478179932
+        },
+        "neutral": {
+          "support": 100,
+          "precision": 0.6636363863945007,
+          "recall": 0.7300000190734863,
+          "f1": 0.6952380537986755
+        }
+      },
+      "confusionMatrix": {
+        "angry": {
+          "angry": 61,
+          "disgust": 1,
+          "fear": 11,
+          "happy": 1,
+          "sad": 12,
+          "surprise": 3,
+          "neutral": 11
+        },
+        "disgust": {
+          "angry": 18,
+          "disgust": 62,
+          "fear": 7,
+          "happy": 1,
+          "sad": 8,
+          "surprise": 3,
+          "neutral": 1
+        },
+        "fear": {
+          "angry": 9,
+          "disgust": 0,
+          "fear": 47,
+          "happy": 2,
+          "sad": 16,
+          "surprise": 13,
+          "neutral": 13
+        },
+        "happy": {
+          "angry": 2,
+          "disgust": 0,
+          "fear": 2,
+          "happy": 89,
+          "sad": 3,
+          "surprise": 3,
+          "neutral": 1
+        },
+        "sad": {
+          "angry": 6,
+          "disgust": 0,
+          "fear": 8,
+          "happy": 2,
+          "sad": 73,
+          "surprise": 1,
+          "neutral": 10
+        },
+        "surprise": {
+          "angry": 2,
+          "disgust": 0,
+          "fear": 11,
+          "happy": 1,
+          "sad": 1,
+          "surprise": 84,
+          "neutral": 1
+        },
+        "neutral": {
+          "angry": 2,
+          "disgust": 0,
+          "fear": 5,
+          "happy": 5,
+          "sad": 15,
+          "surprise": 0,
+          "neutral": 73
+        }
+      }
+    },
+    "candidate": {
+      "sampleCount": 700,
+      "accuracy": 0.7014285922050476,
+      "macroF1": 0.7022327780723572,
+      "balancedAccuracy": 0.7014285326004028,
+      "perClass": {
+        "angry": {
+          "support": 100,
+          "precision": 0.6116504669189453,
+          "recall": 0.6299999952316284,
+          "f1": 0.6206896305084229
+        },
+        "disgust": {
+          "support": 100,
+          "precision": 0.9841269850730896,
+          "recall": 0.6200000047683716,
+          "f1": 0.7607362270355225
+        },
+        "fear": {
+          "support": 100,
+          "precision": 0.510869562625885,
+          "recall": 0.4699999988079071,
+          "f1": 0.4895833432674408
+        },
+        "happy": {
+          "support": 100,
+          "precision": 0.8811880946159363,
+          "recall": 0.8899999856948853,
+          "f1": 0.8855721950531006
+        },
+        "sad": {
+          "support": 100,
+          "precision": 0.5839999914169312,
+          "recall": 0.7300000190734863,
+          "f1": 0.648888885974884
+        },
+        "surprise": {
+          "support": 100,
+          "precision": 0.7850467562675476,
+          "recall": 0.8399999737739563,
+          "f1": 0.8115942478179932
+        },
+        "neutral": {
+          "support": 100,
+          "precision": 0.6697247624397278,
+          "recall": 0.7300000190734863,
+          "f1": 0.6985645890235901
+        }
+      },
+      "confusionMatrix": {
+        "angry": {
+          "angry": 63,
+          "disgust": 1,
+          "fear": 12,
+          "happy": 1,
+          "sad": 10,
+          "surprise": 3,
+          "neutral": 10
+        },
+        "disgust": {
+          "angry": 19,
+          "disgust": 62,
+          "fear": 7,
+          "happy": 1,
+          "sad": 7,
+          "surprise": 3,
+          "neutral": 1
+        },
+        "fear": {
+          "angry": 9,
+          "disgust": 0,
+          "fear": 47,
+          "happy": 2,
+          "sad": 16,
+          "surprise": 13,
+          "neutral": 13
+        },
+        "happy": {
+          "angry": 2,
+          "disgust": 0,
+          "fear": 2,
+          "happy": 89,
+          "sad": 3,
+          "surprise": 3,
+          "neutral": 1
+        },
+        "sad": {
+          "angry": 6,
+          "disgust": 0,
+          "fear": 8,
+          "happy": 2,
+          "sad": 73,
+          "surprise": 1,
+          "neutral": 10
+        },
+        "surprise": {
+          "angry": 2,
+          "disgust": 0,
+          "fear": 11,
+          "happy": 1,
+          "sad": 1,
+          "surprise": 84,
+          "neutral": 1
+        },
+        "neutral": {
+          "angry": 2,
+          "disgust": 0,
+          "fear": 5,
+          "happy": 5,
+          "sad": 15,
+          "surprise": 0,
+          "neutral": 73
+        }
+      }
+    }
+  },
+  "deltaCandidateMinusBaseline": {
+    "accuracy": 0.0028571486473083496,
+    "macroF1": 0.002855837345123291,
+    "balancedAccuracy": 0.0028571486473083496
+  },
+  "note": "This stratified sample is for a bounded local comparison; use the complete held-out test split for a promotion decision."
+}
