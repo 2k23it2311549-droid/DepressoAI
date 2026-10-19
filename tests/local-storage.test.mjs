@@ -75,3 +75,34 @@ test('clear demo data removes only EmotionVision keys', () => {
   assert.equal(localStorage.getItem('emotionvision_profile_name'), null);
   assert.equal(localStorage.getItem('another_app_preference'), 'keep');
 });
+
+test('local account registration, login, and signout work seamlessly', async () => {
+  // 1. Register a new account
+  const regResult = await demoApi.authenticate('newuser@example.com', 'mypassword', 'register');
+  assert.equal(regResult.user.email, 'newuser@example.com');
+  assert.equal(regResult.isLocalAccount, true);
+
+  // Verify session persisted
+  const sessionUser = demoApi.getLocalSessionUser();
+  assert.equal(sessionUser?.email, 'newuser@example.com');
+
+  // 2. Reject duplicate email registration
+  await assert.rejects(
+    () => demoApi.authenticate('newuser@example.com', 'mypassword2', 'register'),
+    /An account with that email already exists/
+  );
+
+  // 3. Login with correct password
+  const loginResult = await demoApi.authenticate('newuser@example.com', 'mypassword', 'login');
+  assert.equal(loginResult.user.email, 'newuser@example.com');
+
+  // 4. Reject incorrect password
+  await assert.rejects(
+    () => demoApi.authenticate('newuser@example.com', 'wrongpass', 'login'),
+    /Email or password is incorrect/
+  );
+
+  // 5. Sign out clears session
+  await demoApi.signOut();
+  assert.equal(demoApi.getLocalSessionUser(), null);
+});

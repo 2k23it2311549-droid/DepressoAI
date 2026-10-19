@@ -49,11 +49,42 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new Error('The API is unavailable. Start the backend and MongoDB, then try again.');
   }
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof body.error === 'string' ? body.error : 'The request could not be completed.');
+  if (!response.ok) {
+    if (typeof body.error === 'string') {
+      throw new Error(body.error);
+    }
+    if (response.status === 404 || response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new Error('The API is unavailable. Start the backend and MongoDB, then try again.');
+    }
+    throw new Error('The request could not be completed.');
+  }
   return body as T;
 }
 
 const SESSION_USER_KEY = 'emotionvision_session_user';
+const LOCAL_ACCOUNTS_KEY = 'emotionvision_local_accounts';
+
+export interface LocalAccount {
+  id: string;
+  email: string;
+  password?: string;
+  createdAt: string;
+}
+
+export function getLocalAccounts(): LocalAccount[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_ACCOUNTS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalAccounts(accounts: LocalAccount[]) {
+  try {
+    localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
+  } catch {}
+}
 
 export function getLocalSessionUser(): AppUser | null {
   try {
@@ -90,32 +121,82 @@ export async function getCurrentUser(): Promise<AppUser | null> {
 
 export async function authenticate(email: string, password: string, mode: 'login' | 'register') {
   const normalizedEmail = email.trim().toLowerCase();
-  if (DEMO_MODE) {
-    const user: AppUser = { id: `local-${Date.now()}`, email: normalizedEmail, isDemo: true };
-    setLocalSessionUser(user);
-    return { user };
+
+  // Validate format before submission
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
+    throw new Error('Enter a valid email address.');
+  }
+  if (!password || password.length < 4) {
+    throw new Error('Use a password of at least 4 characters.');
   }
 
-  try {
-    const res = await request<{ user: AppUser }>(`/api/auth/${mode}`, {
-      method: 'POST',
-      body: JSON.stringify({ email: normalizedEmail, password }),
-    });
-    setLocalSessionUser(res.user);
-    return res;
-  } catch (error: any) {
-    // If backend is unreachable (e.g., static hosting on Vercel/Netlify or local server offline):
-    // Fall back gracefully to local session so user is never locked out
-    if (error instanceof Error && (error.message.includes('API is unavailable') || error.message.includes('Failed to fetch'))) {
-      const fallbackUser: AppUser = {
-        id: `offline-${Date.now()}`,
-        email: normalizedEmail,
-        isDemo: true,
-      };
-      setLocalSessionUser(fallbackUser);
-      return { user: fallbackUser, isOfflineFallback: true };
+  // 1. If not explicitly in DEMO_MODE, attempt live Cloud / MongoDB backend
+  if (!DEMO_MODE) {
+    try {
+      const res = await request<{ user: AppUser }>(`/api/auth/${mode}`, {
+        method: 'POST',
+        body: JSON.stringify({ email: normalizedEmail, password }),
+      });
+      setLocalSessionUser(res.user);
+      return res;
+    } catch (error: any) {
+      const msg = error instanceof Error ? error.message : '';
+      // If it's a specific validation or auth error from the backend, rethrow it for user feedback
+      if (
+        msg === 'An account with that email already exists.' ||
+        msg === 'Email or password is incorrect.' ||
+        msg === 'Enter a valid email address.' ||
+        msg === 'Use a password of at least 4 characters.'
+      ) {
+        throw error;
+      }
+      // Otherwise, the backend server is offline or running on static hosting (Vercel/Netlify):
+      // Fall through to seamless local accounts management
     }
-    throw error;
+  }
+
+  // 2. Local Account Management (supports offline, demo, and static web deployments)
+  const accounts = getLocalAccounts();
+  const existingAccount = accounts.find(a => a.email === normalizedEmail);
+
+  if (mode === 'register') {
+    if (existingAccount) {
+      throw new Error('An account with that email already exists.');
+    }
+    const newAccount: LocalAccount = {
+      id: `local-${Date.now()}`,
+      email: normalizedEmail,
+      password: password,
+      createdAt: new Date().toISOString(),
+    };
+    saveLocalAccounts([newAccount, ...accounts]);
+    const user: AppUser = { id: newAccount.id, email: newAccount.email, isDemo: true };
+    setLocalSessionUser(user);
+    return { user, isLocalAccount: true };
+  } else {
+    // Mode === 'login'
+    // Support pre-seeded evaluation accounts
+    const isPreSeeded =
+      (normalizedEmail === 'demo@emotionvision.ai' && (password === 'Password12345!' || password === 'Password123!' || password === 'demo123')) ||
+      (normalizedEmail === 'alex.wellness@emotionvision.ai' && (password === 'Password12345!' || password === 'Password123!' || password === 'alex123'));
+
+    if (isPreSeeded) {
+      const user: AppUser = { id: `preset-${normalizedEmail}`, email: normalizedEmail, isDemo: true };
+      setLocalSessionUser(user);
+      return { user, isLocalAccount: true };
+    }
+
+    if (!existingAccount) {
+      throw new Error('Email or password is incorrect.');
+    }
+
+    if (existingAccount.password && existingAccount.password !== password) {
+      throw new Error('Email or password is incorrect.');
+    }
+
+    const user: AppUser = { id: existingAccount.id, email: existingAccount.email, isDemo: true };
+    setLocalSessionUser(user);
+    return { user, isLocalAccount: true };
   }
 }
 

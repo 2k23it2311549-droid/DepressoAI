@@ -44,8 +44,13 @@ export const Login: React.FC = () => {
       const displayName = res.user.email ? res.user.email.split('@')[0] : 'Wellness User';
       updateProfileName(displayName);
 
-      if ('isOfflineFallback' in res && res.isOfflineFallback) {
-        addToast(`Signed in locally as ${res.user.email} (Offline Local Session)`, 'info');
+      if ('isLocalAccount' in res && res.isLocalAccount) {
+        addToast(
+          authMode === 'register'
+            ? 'Account created and saved in private browser session!'
+            : 'Welcome back! Signed in to your private browser session.',
+          'success'
+        );
       } else {
         addToast(
           authMode === 'register' ? 'Account created and signed in!' : 'Welcome back! Signed in successfully.',
