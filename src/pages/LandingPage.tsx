@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
 import {
   Brain,
   Sparkles,
@@ -12,10 +13,72 @@ import {
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
+import { ThreeNeuralSphere } from '../components/ThreeNeuralSphere';
 
 export const LandingPage: React.FC = () => {
+  const pageRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!pageRef.current) return;
+
+    const ctx = gsap.context(() => {
+      // Staggered hero entrance
+      gsap.from('.hero-badge', {
+        opacity: 0,
+        y: -18,
+        duration: 0.8,
+        ease: 'power3.out',
+      });
+      gsap.from('.hero-title', {
+        opacity: 0,
+        y: 28,
+        duration: 0.9,
+        delay: 0.15,
+        ease: 'power3.out',
+      });
+      gsap.from('.hero-desc', {
+        opacity: 0,
+        y: 20,
+        duration: 0.8,
+        delay: 0.28,
+        ease: 'power3.out',
+      });
+      gsap.from('.hero-cta', {
+        opacity: 0,
+        scale: 0.94,
+        duration: 0.7,
+        delay: 0.4,
+        ease: 'power2.out',
+      });
+      gsap.from('.hero-3d-stage', {
+        opacity: 0,
+        scale: 0.86,
+        duration: 1.1,
+        delay: 0.3,
+        ease: 'back.out(1.3)',
+      });
+      gsap.from('.hero-mock-card', {
+        opacity: 0,
+        y: 35,
+        duration: 0.9,
+        delay: 0.55,
+        ease: 'power3.out',
+      });
+      gsap.from('.feature-card-item', {
+        opacity: 0,
+        y: 30,
+        stagger: 0.08,
+        duration: 0.75,
+        delay: 0.7,
+        ease: 'power2.out',
+      });
+    }, pageRef);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <div className="min-h-screen app-shell text-slate-100 flex flex-col selection:bg-violet-500 selection:text-white relative">
+    <div ref={pageRef} className="min-h-screen app-shell text-slate-100 flex flex-col selection:bg-violet-500 selection:text-white relative">
       {/* Ambient aura glow */}
       <div className="ambient-glow" aria-hidden="true" />
       {/* Top Header / Navigation */}
@@ -71,23 +134,23 @@ export const LandingPage: React.FC = () => {
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-gradient-to-tr from-violet-600/20 via-teal-500/15 to-transparent blur-[140px] pointer-events-none" />
 
         <div className="max-w-5xl mx-auto text-center relative z-10">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-semibold uppercase tracking-wider mb-6 animate-pulse">
+          <div className="hero-badge inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-semibold uppercase tracking-wider mb-6 animate-pulse">
             <Sparkles className="w-3.5 h-3.5 text-teal-400" />
             Empowering Emotional Self-Awareness & Wellbeing
           </div>
 
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-white mb-6 leading-tight">
+          <h1 className="hero-title text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-white mb-6 leading-tight">
             Understand Your Emotions.{' '}
             <span className="bg-gradient-to-r from-teal-300 via-indigo-300 to-violet-400 bg-clip-text text-transparent">
               Support Your Wellbeing.
             </span>
           </h1>
 
-          <p className="text-base sm:text-lg md:text-xl text-slate-300/90 max-w-2xl mx-auto mb-10 leading-relaxed font-normal">
+          <p className="hero-desc text-base sm:text-lg md:text-xl text-slate-300/90 max-w-2xl mx-auto mb-8 leading-relaxed font-normal">
             A private, empathetic AI companion combining real-time facial expression insights and reflective text sentiment analysis with personalized, actionable mindfulness routines.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+          <div className="hero-cta flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
             <Link
               to="/dashboard"
               className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-semibold text-base shadow-xl shadow-violet-600/30 transition-all flex items-center justify-center gap-2.5 group btn-glow touch-press"
@@ -103,8 +166,17 @@ export const LandingPage: React.FC = () => {
             </a>
           </div>
 
+          {/* Interactive 3D Emotion Sphere Stage */}
+          <div className="hero-3d-stage relative mx-auto mb-10 max-w-md h-[220px] sm:h-[270px] flex items-center justify-center">
+            <ThreeNeuralSphere variant="hero" colorTheme="violet" pulseSpeed={1.05} />
+            <div className="absolute -bottom-2 px-3.5 py-1 rounded-full bg-slate-900/90 border border-slate-700/70 text-[11px] font-mono text-slate-300 flex items-center gap-2 backdrop-blur-md shadow-lg pointer-events-none">
+              <span className="w-2 h-2 rounded-full bg-teal-400 animate-ping" />
+              <span>Interactive 3D Neural Sphere • Move cursor or drag</span>
+            </div>
+          </div>
+
           {/* Interactive AI Emotion Visualizer / Mock Card */}
-          <div className="max-w-3xl mx-auto bg-slate-900/60 border border-slate-700/60 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl relative">
+          <div className="hero-mock-card max-w-3xl mx-auto bg-slate-900/60 border border-slate-700/60 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl relative">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
               <div className="flex items-center gap-2.5">
                 <div className="w-3 h-3 rounded-full bg-teal-400 animate-ping" />
@@ -200,7 +272,7 @@ export const LandingPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* Card 1: Face */}
-          <div className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-violet-500/50 transition-all group flex flex-col justify-between">
+          <div className="feature-card-item p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-violet-500/50 transition-all group flex flex-col justify-between">
             <div>
               <div className="w-12 h-12 rounded-2xl bg-violet-500/10 border border-violet-500/20 text-violet-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <Camera className="w-6 h-6" />
@@ -222,7 +294,7 @@ export const LandingPage: React.FC = () => {
           </div>
 
           {/* Card 2: Voice AI Companion */}
-          <div className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-teal-400/50 transition-all group flex flex-col justify-between relative overflow-hidden">
+          <div className="feature-card-item p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-teal-400/50 transition-all group flex flex-col justify-between relative overflow-hidden">
             <div className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-teal-500/15 border border-teal-500/30 text-[10px] font-semibold text-teal-300 uppercase tracking-wider">
               New
             </div>
@@ -246,8 +318,8 @@ export const LandingPage: React.FC = () => {
             </Link>
           </div>
 
-          {/* Card 2 */}
-          <div className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-teal-500/50 transition-all group flex flex-col justify-between">
+          {/* Card 3 */}
+          <div className="feature-card-item p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-teal-500/50 transition-all group flex flex-col justify-between">
             <div>
               <div className="w-12 h-12 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-teal-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <MessageSquare className="w-6 h-6" />
@@ -268,8 +340,8 @@ export const LandingPage: React.FC = () => {
             </Link>
           </div>
 
-          {/* Card 3 */}
-          <div className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/50 transition-all group flex flex-col justify-between">
+          {/* Card 4 */}
+          <div className="feature-card-item p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-indigo-500/50 transition-all group flex flex-col justify-between">
             <div>
               <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <TrendingUp className="w-6 h-6" />
@@ -290,8 +362,8 @@ export const LandingPage: React.FC = () => {
             </Link>
           </div>
 
-          {/* Card 4 */}
-          <div className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-amber-500/50 transition-all group flex flex-col justify-between">
+          {/* Card 5 */}
+          <div className="feature-card-item p-6 rounded-3xl bg-slate-900/60 border border-slate-800 hover:border-amber-500/50 transition-all group flex flex-col justify-between">
             <div>
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <HeartHandshake className="w-6 h-6" />

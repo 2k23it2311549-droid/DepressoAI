@@ -23,6 +23,7 @@ import { AudioVisualizer } from '../components/AudioVisualizer';
 import { AnalysisResultCard } from '../components/AnalysisResultCard';
 import { LoadingAnimation } from '../components/LoadingAnimation';
 import { PrivacyNotice } from '../components/PrivacyNotice';
+import { ThreeNeuralSphere } from '../components/ThreeNeuralSphere';
 import type { VoiceAnalysisResult } from '../types';
 
 const SAMPLE_SPOKEN_PROMPTS = [
@@ -221,11 +222,30 @@ export const VoiceCompanion: React.FC = () => {
               />
 
               {/* Status & Timer */}
-              <div className="flex items-center gap-2 mb-4">
+              <div className="flex items-center gap-2 mb-2">
                 <span className={`w-2.5 h-2.5 rounded-full ${recState.isRecording ? 'bg-rose-400 animate-ping' : 'bg-slate-500'}`} />
                 <span className="text-xs font-mono tracking-widest uppercase text-slate-300">
                   {recState.isRecording ? `Recording ${formatTimer(recState.recordingTime)}` : 'Microphone Ready'}
                 </span>
+              </div>
+
+              {/* Interactive 3D Emotion Neural Sphere */}
+              <div className="w-full h-36 sm:h-44 relative flex items-center justify-center my-1">
+                <ThreeNeuralSphere
+                  variant="companion"
+                  colorTheme={
+                    recState.isRecording
+                      ? 'rose'
+                      : isSpeaking
+                      ? 'teal'
+                      : voiceResult?.dominantEmotion === 'happy'
+                      ? 'amber'
+                      : voiceResult?.dominantEmotion === 'sad'
+                      ? 'violet'
+                      : 'teal'
+                  }
+                  pulseSpeed={recState.isRecording ? 1.7 : isSpeaking ? 1.4 : 0.85}
+                />
               </div>
 
               {/* Live Audio Visualizer Canvas */}

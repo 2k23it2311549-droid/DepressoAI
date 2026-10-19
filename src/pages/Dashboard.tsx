@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
 import {
   ClipboardCheck,
   Camera,
@@ -16,14 +17,38 @@ import { EmotionCard } from '../components/EmotionCard';
 import { MoodTrendChart } from '../components/MoodTrendChart';
 import { EmotionDistributionChart } from '../components/EmotionDistributionChart';
 import { WellnessTipCard } from '../components/WellnessTipCard';
+import { ThreeNeuralSphere } from '../components/ThreeNeuralSphere';
 import { getTimeOfDay, EMOTION_LABELS, EMOTION_EMOJIS, EMOTION_COLORS, formatRelativeTime } from '../utils/emotionUtils';
 import type { EmotionLabel, MoodIntensity } from '../types';
 
 export const Dashboard: React.FC = () => {
+  const dashRef = useRef<HTMLDivElement | null>(null);
   const { addToast, profileName } = useApp();
   const { entries, addEntry } = useMoodHistory();
   const [selectedQuickMood, setSelectedQuickMood] = useState<EmotionLabel | null>(null);
   const [quickIntensity, setQuickIntensity] = useState<MoodIntensity>(3);
+
+  useEffect(() => {
+    if (!dashRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.dash-banner', {
+        opacity: 0,
+        y: 20,
+        duration: 0.7,
+        ease: 'power2.out',
+      });
+      gsap.from('.dash-card', {
+        opacity: 0,
+        y: 24,
+        stagger: 0.08,
+        duration: 0.65,
+        delay: 0.15,
+        ease: 'power2.out',
+      });
+    }, dashRef);
+
+    return () => ctx.revert();
+  }, []);
 
   const quickMoodOptions: EmotionLabel[] = ['happy', 'calm', 'neutral', 'anxious', 'sad'];
 
@@ -56,10 +81,15 @@ export const Dashboard: React.FC = () => {
   }));
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 animate-fade-in-up">
+    <div ref={dashRef} className="max-w-7xl mx-auto space-y-8 animate-fade-in-up">
       {/* Welcome Banner */}
-      <div className="rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-violet-900/40 via-slate-900 to-teal-900/30 border border-slate-700/60 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
+      <div className="dash-banner rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-violet-900/40 via-slate-900 to-teal-900/30 border border-slate-700/60 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+        {/* Ambient 3D Neural Sphere */}
+        <div className="hidden sm:block absolute -right-6 -bottom-8 w-44 h-44 opacity-35 pointer-events-none">
+          <ThreeNeuralSphere variant="ambient" colorTheme="violet" pulseSpeed={0.8} />
+        </div>
+
+        <div className="relative z-10">
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold tracking-wide uppercase">
               Wellness Dashboard
@@ -78,7 +108,7 @@ export const Dashboard: React.FC = () => {
         </div>
 
         {/* Quick action buttons */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 relative z-10">
           <Link
             to="/check-in"
             className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg shadow-teal-600/25 transition-all btn-glow touch-press"
@@ -120,7 +150,7 @@ export const Dashboard: React.FC = () => {
       {/* Mood Check-In & Today's Summary Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Quick Check-in Card */}
-        <div className="lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl backdrop-blur-md flex flex-col justify-between transition-all hover:border-slate-700/80">
+        <div className="dash-card lg:col-span-2 bg-slate-900/60 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl backdrop-blur-md flex flex-col justify-between transition-all hover:border-slate-700/80">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
@@ -174,7 +204,7 @@ export const Dashboard: React.FC = () => {
         </div>
 
         {/* Today's Mood Summary */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md flex flex-col justify-between">
+        <div className="dash-card bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-white">Latest Mood Status</h3>
@@ -219,7 +249,7 @@ export const Dashboard: React.FC = () => {
       {/* Analytics Visualization Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Weekly Mood Trend */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md">
+        <div className="dash-card bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-bold text-white">Your Mood Trend</h3>
@@ -235,7 +265,7 @@ export const Dashboard: React.FC = () => {
         </div>
 
         {/* Emotion Distribution */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md">
+        <div className="dash-card bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-bold text-white">Your Emotion Breakdown</h3>
@@ -252,10 +282,12 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* Daily Wellness Tip Card */}
-      <WellnessTipCard />
+      <div className="dash-card">
+        <WellnessTipCard />
+      </div>
 
       {/* Recommended Self-Care Activities */}
-      <div className="space-y-4">
+      <div className="dash-card space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-bold text-white">Recommended Self-Care</h3>
