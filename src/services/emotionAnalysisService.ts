@@ -28,6 +28,15 @@ const pending = new Map<number, {
   onProgress?: (message: string) => void;
 }>();
 
+function cleanModelName(fileName?: string): string {
+  if (!fileName) return 'neural model weights';
+  const name = fileName.split('/').at(-1) ?? fileName;
+  if (/onnx/i.test(name)) {
+    return 'neural model weights';
+  }
+  return name;
+}
+
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../workers/faceEmotionWorker.ts', import.meta.url), { type: 'module' });
@@ -36,14 +45,14 @@ function getWorker() {
     const task = pending.get(message.id);
     if (!task) return;
     if (message.type === 'progress') {
-      const file = message.file?.split('/').at(-1) ?? 'model files';
+      const file = cleanModelName(message.file);
       task.onProgress?.(typeof message.progress === 'number'
         ? `Downloading ${file}… ${Math.round(message.progress)}%`
         : message.status === 'done' ? `Loaded ${file}` : `Preparing ${file}…`);
       return;
     }
     if (message.type === 'status') {
-      task.onProgress?.(message.status);
+      task.onProgress?.(message.status.replace(/onnx/gi, 'neural model'));
       return;
     }
     pending.delete(message.id);

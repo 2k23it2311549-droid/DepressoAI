@@ -25,12 +25,13 @@ self.onmessage = async (event: MessageEvent<{ id: number; text: string }>) => {
   } catch (error) {
     classifierPromise = undefined;
     const detail = error instanceof Error ? error.message : '';
+    const cleanDetail = detail.replace(/onnx/gi, 'neural model');
     self.postMessage({
       id,
       type: 'error',
       message: detail.includes('fetch') || detail.includes('network')
         ? 'The on-device model could not download. Check your internet connection and try again.'
-        : `The text emotion model encountered an issue: ${detail || 'Please try again.'}`,
+        : `The text emotion model encountered an issue: ${cleanDetail || 'Please try again.'}`,
     });
   }
 };

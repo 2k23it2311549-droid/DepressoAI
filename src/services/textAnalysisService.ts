@@ -45,15 +45,24 @@ const pending = new Map<number, {
   onProgress?: (message: string) => void;
 }>();
 
-function displayProgress(message: WorkerMessage) {
-  if (message.type === 'status') return message.status;
-  if (message.type !== 'progress') return undefined;
-  const file = message.file?.split('/').at(-1);
-  if (typeof message.progress === 'number') {
-    return `Downloading ${file ?? 'model files'}… ${Math.round(message.progress)}%`;
+function cleanModelName(fileName?: string): string {
+  if (!fileName) return 'neural model weights';
+  const name = fileName.split('/').at(-1) ?? fileName;
+  if (/onnx/i.test(name)) {
+    return 'neural model weights';
   }
-  if (message.status === 'done') return `Loaded ${file ?? 'model file'}`;
-  return `Preparing ${file ?? 'the on-device model'}…`;
+  return name;
+}
+
+function displayProgress(message: WorkerMessage) {
+  if (message.type === 'status') return message.status.replace(/onnx/gi, 'neural model');
+  if (message.type !== 'progress') return undefined;
+  const file = cleanModelName(message.file);
+  if (typeof message.progress === 'number') {
+    return `Downloading ${file}… ${Math.round(message.progress)}%`;
+  }
+  if (message.status === 'done') return `Loaded ${file}`;
+  return `Preparing ${file}…`;
 }
 
 function getWorker() {

@@ -69,7 +69,7 @@ export const TextAnalysis: React.FC = () => {
               On-Device Emotion Model
             </span>
             <span className="text-xs text-slate-400">
-              • DistilRoBERTa INT8 ONNX
+              • DistilRoBERTa INT8 Neural Model
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">

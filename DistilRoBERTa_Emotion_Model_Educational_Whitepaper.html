@@ -284,7 +284,7 @@
   <div class="doc-header">
     <div class="doc-tag">Machine Learning Educational Series · Model Card & Whitepaper</div>
     <h1 class="doc-title">On-Device Emotion Recognition via DistilRoBERTa</h1>
-    <div class="doc-subtitle">Comprehensive Technical Guide: Architecture, Knowledge Distillation, Training Datasets, Loss Functions, Precision-Recall Metrics, and Client-Side ONNX Runtime Optimization.</div>
+    <div class="doc-subtitle">Comprehensive Technical Guide: Architecture, Knowledge Distillation, Training Datasets, Loss Functions, Precision-Recall Metrics, and Client-Side WebAssembly Neural Engine Optimization.</div>
     <div class="meta-grid">
       <div class="meta-item">
         <div class="meta-label">Base Model</div>
@@ -296,7 +296,7 @@
       </div>
       <div class="meta-item">
         <div class="meta-label">Runtime / Engine</div>
-        <div class="meta-val">WASM / ONNX INT8 (Zero Server)</div>
+        <div class="meta-val">WASM / INT8 Neural Engine (Zero Server)</div>
       </div>
       <div class="meta-item">
         <div class="meta-label">Evaluation F1-Score</div>
@@ -308,7 +308,7 @@
   <!-- Section 1 -->
   <h2><span class="num">1</span> Model Overview &amp; Architecture Foundations</h2>
   <p>
-    The on-device emotion classification engine in EmotionVision AI is powered by an INT8-quantized <strong>DistilRoBERTa</strong> (Distilled Robustly Optimized BERT Approach) model (<code>onnx-community/emotion-english-distilroberta-base-ONNX</code>). The model is designed to classify English natural language text and spoken speech transcripts into Paul Ekman's universally recognized emotional taxonomy plus neutral: <strong>Joy (Happy), Sadness, Anger, Fear, Surprise, Disgust, and Neutral</strong>.
+    The on-device emotion classification engine in EmotionVision AI is powered by an INT8-quantized <strong>DistilRoBERTa</strong> (Distilled Robustly Optimized BERT Approach) model (<code>emotion-english-distilroberta-base</code>). The model is designed to classify English natural language text and spoken speech transcripts into Paul Ekman's universally recognized emotional taxonomy plus neutral: <strong>Joy (Happy), Sadness, Anger, Fear, Surprise, Disgust, and Neutral</strong>.
   </p>
 
   <div class="flow-container">
@@ -329,7 +329,7 @@
       </div>
       <div class="flow-arrow">➔</div>
       <div class="flow-box teal">
-        <div class="title">ONNX INT8 Quantization</div>
+        <div class="title">INT8 Neural Quantization</div>
         <div class="sub">Transformers.js Web Worker<br>~82MB · 100% In-Browser</div>
       </div>
     </div>
@@ -696,7 +696,7 @@
   <!-- Section 6 -->
   <h2><span class="num">6</span> On-Device Quantization &amp; Transformers.js Architecture</h2>
   <p>
-    To deploy this model seamlessly into the user's web browser with zero server round-trips, the model was converted to ONNX and quantized using 8-bit dynamic integer quantization (INT8):
+    To deploy this model seamlessly into the user's web browser with zero server round-trips, the model was graph-optimized and quantized using 8-bit dynamic integer quantization (INT8):
   </p>
 
   <div class="flow-container">
@@ -707,7 +707,7 @@
       </div>
       <div class="flow-arrow">➔</div>
       <div class="flow-box">
-        <div class="title">ONNX Graph Export</div>
+        <div class="title">Neural Graph Optimization</div>
         <div class="sub">Operator Fusion<br>Constant Folding</div>
       </div>
       <div class="flow-arrow">➔</div>
@@ -728,7 +728,7 @@
       <tr>
         <th>Performance Benchmark</th>
         <th>FP32 PyTorch Cloud Model</th>
-        <th>INT8 ONNX Edge Model (In-Browser)</th>
+        <th>INT8 Edge Neural Model (In-Browser)</th>
         <th>Real-World User Impact</th>
       </tr>
     </thead>

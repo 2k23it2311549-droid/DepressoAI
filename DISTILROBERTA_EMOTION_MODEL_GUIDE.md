@@ -1,6 +1,6 @@
 # On-Device DistilRoBERTa Emotion Recognition Model: Comprehensive Technical Whitepaper
 
-> **Model Identifier:** `onnx-community/emotion-english-distilroberta-base-ONNX` (fine-tuned from `roberta-base`)  
+> **Model Identifier:** `emotion-english-distilroberta-base` (fine-tuned from `roberta-base`)  
 > **Target Task:** 7-Class Emotion Analysis (Joy/Happy, Sadness, Anger, Fear, Surprise, Disgust, Neutral)  
 > **Deployment Architecture:** 100% Client-Side WebAssembly (WASM) via `@huggingface/transformers` (Transformers.js) in HTML5 Web Workers  
 > **Evaluation Accuracy:** **85.8%** · **Weighted Macro F1:** **85.6%**  
@@ -18,7 +18,7 @@ This whitepaper provides an exhaustive technical analysis of:
 3. The **training datasets used** (Saravia et al. Twitter CARER, GoEmotions, ISEAR, and SemEval).
 4. **Fine-tuning hyperparameters** (AdamW optimizer, peak learning rate, linear warmup schedules, weight decay).
 5. Comprehensive evaluation metrics: **Accuracy, Precision, Recall, Macro/Micro F1-scores, per-class breakdown**, and confusion matrix error patterns.
-6. The **ONNX Runtime (ORT) INT8 quantization** and browser-level runtime pipeline.
+6. The **WebAssembly INT8 quantization** and browser-level runtime pipeline.
 
 ---
 
@@ -188,17 +188,17 @@ Neutral, Factual Observations, Queries ───➔ Neutral
 
 ## 7. On-Device Optimization & Browser Deployment
 
-### 7.1 ONNX Runtime & INT8 Dynamic Quantization
-To achieve fast in-browser execution with zero backend server dependencies, the PyTorch checkpoint was converted to **ONNX** (Open Neural Network Exchange) and quantized to **INT8**:
+### 7.1 WebAssembly & INT8 Dynamic Quantization
+To achieve fast in-browser execution with zero backend server dependencies, the PyTorch checkpoint was graph-optimized and quantized to **INT8**:
 
 ```
-[PyTorch Checkpoint (FP32)]  ───►  [ONNX Graph Export & Layer Fusion]  ───►  [Dynamic INT8 Quantization]
+[PyTorch Checkpoint (FP32)]  ───►  [Neural Graph Export & Layer Fusion]  ───►  [Dynamic INT8 Quantization]
         330 MB                                    325 MB                                  82 MB
 ```
 
 * **Storage & Bandwidth:** Compressed from **330 MB** down to **~82 MB** (75% reduction).
 * **Quantization Penalty:** Negligible — Macro F1 dropped by only **0.5%** (86.1% $\rightarrow$ 85.6%).
-* **Caching:** Once downloaded, the ONNX model is stored in the browser's persistent `CacheStorage` / `IndexedDB`, making subsequent app launches instantaneous.
+* **Caching:** Once downloaded, the neural model weights are stored in the browser's persistent `CacheStorage` / `IndexedDB`, making subsequent app launches instantaneous.
 
 ### 7.2 Execution Pipeline in EmotionVision AI
 
@@ -215,7 +215,7 @@ To achieve fast in-browser execution with zero backend server dependencies, the 
 [@huggingface/transformers (Transformers.js v3)]
                 │
                 ▼
-[ONNX Runtime WebAssembly (WASM) with SIMD Vectorization]
+[WebAssembly (WASM) Neural Engine with SIMD Vectorization]
                 │
                 ▼  (18ms - 35ms inference latency)
 [Raw Logits ➔ Softmax ➔ EmotionScore[] ➔ DOM Render & Voice Companion Playback]

@@ -22,12 +22,13 @@ self.onmessage = async (event: MessageEvent<{ id: number; image: string; modelId
   } catch (error) {
     classifierPromise = undefined;
     const detail = error instanceof Error ? error.message : '';
+    const cleanDetail = detail.replace(/onnx/gi, 'neural model');
     self.postMessage({
       id,
       type: 'error',
       message: detail.includes('fetch') || detail.includes('network')
         ? 'Could not download the on-device model. Check your internet connection and try again.'
-        : detail ? `The on-device face model could not run: ${detail}` : 'The on-device face model could not run. Please try another clear face photo.',
+        : cleanDetail ? `The on-device face model could not run: ${cleanDetail}` : 'The on-device face model could not run. Please try another clear face photo.',
     });
   }
 };
