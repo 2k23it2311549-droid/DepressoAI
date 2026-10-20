@@ -463,3 +463,83 @@ html.light .bg-white\/5 {
 html.light .hover\:bg-white\/5:hover {
   background-color: rgba(15, 23, 42, 0.06) !important;
 }
+
+/* ============================================================
+   Therapy Companion Summary Report Print Styles
+   ============================================================ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm 12mm 15mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt !important;
+  }
+
+  /* Hide app chrome, sidebars, headers, and modal toolbar */
+  nav,
+  header,
+  aside,
+  .no-print,
+  #app-sidebar,
+  #app-topbar,
+  .dash-card,
+  .app-header {
+    display: none !important;
+  }
+
+  /* Unfold modal container for document print */
+  .therapy-report-modal-overlay {
+    position: static !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    display: block !important;
+    inset: auto !important;
+  }
+
+  .therapy-report-modal-content {
+    max-width: 100% !important;
+    width: 100% !important;
+    border: none !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+
+  #therapy-report-print-area {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .print-avoid-break {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Ensure text remains dark and legible in print */
+  .therapy-printable-document * {
+    color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+

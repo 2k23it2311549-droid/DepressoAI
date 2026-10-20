@@ -10,6 +10,7 @@ import {
   Plus,
   CheckCircle,
   Sparkles,
+  FileText,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import { useMoodHistory } from '../hooks/useMoodHistory';
@@ -19,6 +20,7 @@ import { MoodTrendChart } from '../components/MoodTrendChart';
 import { EmotionDistributionChart } from '../components/EmotionDistributionChart';
 import { WellnessTipCard } from '../components/WellnessTipCard';
 import { ThreeNeuralSphere } from '../components/ThreeNeuralSphere';
+import { TherapyReportModal } from '../components/TherapyReportModal';
 import { getTimeOfDay, EMOTION_LABELS, EMOTION_EMOJIS, EMOTION_COLORS, formatRelativeTime } from '../utils/emotionUtils';
 import type { EmotionLabel, MoodIntensity } from '../types';
 
@@ -28,6 +30,7 @@ export const Dashboard: React.FC = () => {
   const { entries, addEntry } = useMoodHistory();
   const [selectedQuickMood, setSelectedQuickMood] = useState<EmotionLabel | null>(null);
   const [quickIntensity, setQuickIntensity] = useState<MoodIntensity>(3);
+  const [showReportModal, setShowReportModal] = useState(false);
 
   useEffect(() => {
     if (!dashRef.current) return;
@@ -158,6 +161,14 @@ export const Dashboard: React.FC = () => {
             <Plus className="w-4 h-4" />
             Mood Log
           </Link>
+          <button
+            onClick={() => setShowReportModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500/20 to-emerald-500/20 hover:from-teal-500/30 hover:to-emerald-500/30 text-teal-300 border border-teal-500/30 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all btn-glow touch-press cursor-pointer"
+            title="Generate a clinical summary report for therapy or consultation"
+          >
+            <FileText className="w-4 h-4 text-teal-400" />
+            Therapy Report (PDF)
+          </button>
         </div>
       </div>
 
@@ -376,6 +387,12 @@ export const Dashboard: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Therapy Summary Report Modal */}
+      <TherapyReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+      />
     </div>
   );
 };

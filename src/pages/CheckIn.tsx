@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Clock, LogOut, RotateCcw, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock, LogOut, RotateCcw, Save, ShieldCheck, Trash2, FileText } from 'lucide-react';
+import { TherapyReportModal } from '../components/TherapyReportModal';
 import {
   authenticate,
   DEMO_MODE,
@@ -58,6 +59,7 @@ export function CheckIn() {
   const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS);
   const [complete, setComplete] = useState(false);
   const [user, setUser] = useState<AppUser | null>(null);
+  const [showReportModal, setShowReportModal] = useState(false);
   const [history, setHistory] = useState<ScreeningRecord[]>([]);
   const [saved, setSaved] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
@@ -221,10 +223,16 @@ export function CheckIn() {
               : 'Your individual answers stay on this page and are not stored. If you save, only the scores and date are stored with your account.'}</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <button onClick={startAgain} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5">
+            <button onClick={startAgain} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5 cursor-pointer">
               <RotateCcw className="h-4 w-4" /> Start again
             </button>
-            <Link to="/wellness" className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-500">Explore wellness activities</Link>
+            <button
+              onClick={() => setShowReportModal(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-md shadow-teal-500/20 cursor-pointer"
+            >
+              <FileText className="h-4 w-4" /> Therapy Summary Report (PDF)
+            </button>
+            <Link to="/wellness" className="rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Explore wellness activities</Link>
           </div>
           {authLoading ? (
             <p className="text-sm text-slate-400">Checking your account…</p>
@@ -269,12 +277,22 @@ export function CheckIn() {
 
       {user && (
         <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="font-bold text-white">Your saved check-ins</h2>
               <p className="mt-1 text-xs text-slate-400">{user.isDemo ? 'Scores saved in this browser. Individual answers are not retained.' : 'Scores saved to your account. Individual answers are not retained.'}</p>
             </div>
-            {history.length > 0 && <button onClick={async () => { setBusy(true); try { await deleteAllScreenings(); setHistory([]); } catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'Could not clear history.'); } finally { setBusy(false); } }} disabled={busy} className="text-xs text-rose-300 hover:text-rose-200 disabled:opacity-50">Clear history</button>}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowReportModal(true)}
+                className="text-xs text-teal-300 hover:text-teal-200 font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500/10 border border-teal-500/20 cursor-pointer transition-colors"
+                title="Open comprehensive Clinical Therapy Summary Report"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Therapy Report
+              </button>
+              {history.length > 0 && <button onClick={async () => { setBusy(true); try { await deleteAllScreenings(); setHistory([]); } catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'Could not clear history.'); } finally { setBusy(false); } }} disabled={busy} className="text-xs text-rose-300 hover:text-rose-200 disabled:opacity-50 cursor-pointer">Clear history</button>}
+            </div>
           </div>
           {historyLoading ? <p className="text-sm text-slate-400">Loading history…</p> : history.length === 0 ? <p className="text-sm text-slate-500">No saved check-ins yet. Save a result after completing a check-in.</p> : <ul className="divide-y divide-slate-800">
             {history.map((record) => (
@@ -293,6 +311,12 @@ export function CheckIn() {
       )}
 
       {complete && user && <button onClick={handleSave} disabled={saved || busy} className="inline-flex items-center gap-2 rounded-xl border border-violet-400/30 px-4 py-2.5 text-sm font-semibold text-violet-200 hover:bg-violet-500/10 disabled:cursor-default disabled:opacity-60"><Save className="h-4 w-4" />{saved ? user.isDemo ? 'Saved on this device' : 'Saved to account' : busy ? 'Saving…' : user.isDemo ? 'Save scores on this device' : 'Save scores to account'}</button>}
+
+      {/* Therapy Summary Report Modal */}
+      <TherapyReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+      />
     </div>
   );
 }

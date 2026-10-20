@@ -4,12 +4,14 @@ import {
   Trash2,
   Plus,
   Clock,
+  FileText,
 } from 'lucide-react';
 import { useMoodHistory } from '../hooks/useMoodHistory';
 import { useApp } from '../context/useApp';
 import { MoodCalendar } from '../components/MoodCalendar';
 import { MoodTrendChart } from '../components/MoodTrendChart';
 import { ConfirmationModal } from '../components/ConfirmationModal';
+import { TherapyReportModal } from '../components/TherapyReportModal';
 import { exportMoodHistory } from '../services/moodService';
 import {
   EMOTION_EMOJIS,
@@ -29,6 +31,7 @@ export const MoodHistory: React.FC = () => {
   const [referenceTime] = useState(() => new Date());
   const [showAddModal, setShowAddModal] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
 
   // New entry form state
   const [newMood, setNewMood] = useState<EmotionLabel>('happy');
@@ -116,6 +119,14 @@ export const MoodHistory: React.FC = () => {
           >
             <Plus className="w-4 h-4" />
             Manual Entry
+          </button>
+          <button
+            onClick={() => setShowReportModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-md shadow-teal-500/20 transition-all btn-glow touch-press cursor-pointer"
+            title="Generate a clinical summary report for therapy or counseling"
+          >
+            <FileText className="w-4 h-4" />
+            Therapy Report (PDF)
           </button>
           <button
             onClick={handleExport}
@@ -371,6 +382,12 @@ export const MoodHistory: React.FC = () => {
           addToast('Mood history deleted.', 'info');
         }}
         onCancel={() => setShowClearConfirm(false)}
+      />
+
+      {/* Therapy Summary Report Modal */}
+      <TherapyReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
       />
     </div>
   );
