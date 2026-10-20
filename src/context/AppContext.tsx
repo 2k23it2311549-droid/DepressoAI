@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { AppSettings, Toast, ToastType, Notification } from '../types';
-import { mockNotifications, mockUser } from '../data/mockData';
+import { mockNotifications, mockUser, mockMoodEntries } from '../data/mockData';
 import { DEMO_MODE } from '../services/api';
 import { AppContext } from './appContextBase';
 
@@ -48,6 +48,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // Seed starter mood entries on initial visit if storage is brand new
+  useEffect(() => {
+    try {
+      const initializedKey = 'depressoai_starter_history_seeded';
+      const existingHistory = localStorage.getItem('emotionvision_mood_history');
+      if (!existingHistory && !localStorage.getItem(initializedKey)) {
+        localStorage.setItem('emotionvision_mood_history', JSON.stringify(mockMoodEntries));
+        localStorage.setItem(initializedKey, 'true');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('depressoai_mood_updated'));
+        }
+      }
+    } catch {}
+  }, []);
 
   // Apply theme to document with dynamic system preference support
   useEffect(() => {

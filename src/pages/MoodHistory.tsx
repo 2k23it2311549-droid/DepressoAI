@@ -39,22 +39,31 @@ export const MoodHistory: React.FC = () => {
   const [newNotes, setNewNotes] = useState('');
   const [newTags, setNewTags] = useState('check-in');
 
-  // Filtered Entries
-  const filteredEntries = entries.filter((e) => {
+  // Ensure entries are always sorted by timestamp/date descending
+  const sortedEntries = [...entries].sort((a, b) => {
+    const timeA = new Date(a.timestamp || `${a.date}T12:00:00`).getTime();
+    const timeB = new Date(b.timestamp || `${b.date}T12:00:00`).getTime();
+    return (isNaN(timeB) ? 0 : timeB) - (isNaN(timeA) ? 0 : timeA);
+  });
+
+  // Filtered Entries with robust fallback date parsing
+  const filteredEntries = sortedEntries.filter((e) => {
     if (filterRange === '7days') {
       const d = new Date(referenceTime.getTime());
       d.setDate(d.getDate() - 7);
-      return new Date(e.timestamp) >= d;
+      const entryTime = new Date(e.timestamp || `${e.date}T12:00:00`).getTime();
+      return !isNaN(entryTime) && entryTime >= d.getTime();
     }
     if (filterRange === '30days') {
       const d = new Date(referenceTime.getTime());
       d.setDate(d.getDate() - 30);
-      return new Date(e.timestamp) >= d;
+      const entryTime = new Date(e.timestamp || `${e.date}T12:00:00`).getTime();
+      return !isNaN(entryTime) && entryTime >= d.getTime();
     }
     return true;
   });
 
-  const selectedDateEntries = entries.filter((e) => e.date === selectedDate);
+  const selectedDateEntries = sortedEntries.filter((e) => e.date === selectedDate);
 
   // Apply the selected date range to the chart as well as its controls.
   const trendData = filteredEntries.slice(0, 14).reverse().map((e, idx) => ({

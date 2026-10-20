@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import {
@@ -35,20 +35,16 @@ export const Dashboard: React.FC = () => {
   useEffect(() => {
     if (!dashRef.current) return;
     const ctx = gsap.context(() => {
-      gsap.from('.dash-banner', {
-        opacity: 0,
-        y: 20,
-        duration: 0.7,
-        ease: 'power2.out',
-      });
-      gsap.from('.dash-card', {
-        opacity: 0,
-        y: 24,
-        stagger: 0.08,
-        duration: 0.65,
-        delay: 0.15,
-        ease: 'power2.out',
-      });
+      gsap.fromTo(
+        '.dash-banner',
+        { opacity: 0, y: 16 },
+        { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out', clearProps: 'all' }
+      );
+      gsap.fromTo(
+        '.dash-card',
+        { opacity: 0, y: 20 },
+        { opacity: 1, y: 0, stagger: 0.06, duration: 0.5, delay: 0.08, ease: 'power2.out', clearProps: 'all' }
+      );
     }, dashRef);
 
     return () => ctx.revert();
@@ -67,22 +63,45 @@ export const Dashboard: React.FC = () => {
   };
 
   const timeOfDay = getTimeOfDay();
-  const latestEntry = entries[0];
-  const trendData = entries.slice(0, 14).reverse().map((entry) => ({
-    day: new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-    date: new Date(entry.timestamp).toLocaleString(),
-    mood: entry.intensity,
-    emotion: entry.mood,
-  }));
-  const emotionCounts = entries.reduce<Partial<Record<EmotionLabel, number>>>((counts, entry) => {
-    counts[entry.mood] = (counts[entry.mood] ?? 0) + 1;
-    return counts;
-  }, {});
-  const emotionDistribution = Object.entries(emotionCounts).map(([emotion, count]) => ({
-    label: EMOTION_LABELS[emotion as EmotionLabel],
-    value: Math.round((count / entries.length) * 100),
-    color: EMOTION_COLORS[emotion as EmotionLabel],
-  }));
+
+  // Safely sort entries in descending order to guarantee the latest entry is always shown
+  const sortedEntries = useMemo(() => {
+    return [...entries].sort((a, b) => {
+      const timeA = new Date(a.timestamp || `${a.date}T12:00:00`).getTime();
+      const timeB = new Date(b.timestamp || `${b.date}T12:00:00`).getTime();
+      return (isNaN(timeB) ? 0 : timeB) - (isNaN(timeA) ? 0 : timeA);
+    });
+  }, [entries]);
+
+  const latestEntry = sortedEntries[0] || null;
+
+  const trendData = useMemo(() => {
+    return sortedEntries.slice(0, 14).reverse().map((entry, idx) => {
+      const dateObj = new Date(entry.timestamp || `${entry.date}T12:00:00`);
+      const validDate = !isNaN(dateObj.getTime());
+      return {
+        day: validDate
+          ? dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+          : `Log ${idx + 1}`,
+        date: validDate ? dateObj.toLocaleString() : entry.date,
+        mood: entry.intensity || 3,
+        emotion: entry.mood,
+      };
+    });
+  }, [sortedEntries]);
+
+  const emotionDistribution = useMemo(() => {
+    if (entries.length === 0) return [];
+    const counts: Partial<Record<EmotionLabel, number>> = {};
+    for (const entry of entries) {
+      counts[entry.mood] = (counts[entry.mood] || 0) + 1;
+    }
+    return Object.entries(counts).map(([emotion, count]) => ({
+      label: EMOTION_LABELS[emotion as EmotionLabel] || emotion,
+      value: Math.round(((count || 0) / entries.length) * 100),
+      color: EMOTION_COLORS[emotion as EmotionLabel] || '#94a3b8',
+    }));
+  }, [entries]);
 
   return (
     <div ref={dashRef} className="max-w-7xl mx-auto space-y-8 animate-fade-in-up">
@@ -269,15 +288,15 @@ export const Dashboard: React.FC = () => {
             </div>
 
             {latestEntry ? (
-              <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 text-center">
+              <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 text-center animate-fade-in-up">
                 <span className="text-5xl block mb-2 filter drop-shadow">
-                  {EMOTION_EMOJIS[latestEntry.mood]}
+                  {EMOTION_EMOJIS[latestEntry.mood] || '✨'}
                 </span>
                 <h4 className="text-xl font-bold text-white capitalize">
                   {latestEntry.mood}
                 </h4>
                 <p className="text-xs text-slate-400 mt-1">
-                  Intensity: {latestEntry.intensity}/5 • {formatRelativeTime(latestEntry.timestamp)}
+                  Intensity: {latestEntry.intensity}/5 • {formatRelativeTime(latestEntry.timestamp || latestEntry.date)}
                 </p>
                 {latestEntry.notes && (
                   <p className="text-xs italic text-slate-300 mt-3 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800 text-left">
@@ -286,9 +305,15 @@ export const Dashboard: React.FC = () => {
                 )}
               </div>
             ) : (
-              <p className="text-sm text-slate-400 py-8 text-center">
-                No entries recorded today yet.
-              </p>
+              <div className="p-6 rounded-2xl bg-slate-800/30 border border-dashed border-slate-700/70 text-center space-y-2">
+                <span className="text-3xl block opacity-70">🌱</span>
+                <p className="text-sm font-semibold text-slate-300">
+                  No mood entries recorded yet
+                </p>
+                <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                  Pick a feeling on the left to record your first check-in!
+                </p>
+              </div>
             )}
           </div>
 

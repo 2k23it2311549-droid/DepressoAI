@@ -49,7 +49,8 @@ export const TextAnalysis: React.FC = () => {
       result.dominantEmotion,
       4,
       `Journal reflection: "${result.inputText.slice(0, 80)}..."`,
-      result.keyThemes
+      result.keyThemes,
+      'text'
     );
     if (!entry) {
       addToast('Mood history saving is off. Turn it on in Settings to save this reflection.', 'warning');

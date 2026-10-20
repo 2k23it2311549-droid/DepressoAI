@@ -161,7 +161,8 @@ export const VoiceCompanion: React.FC = () => {
       voiceResult.dominantEmotion,
       voiceResult.dominantEmotion === 'happy' || voiceResult.dominantEmotion === 'calm' ? 4 : 3,
       `Voice check-in: ${voiceResult.transcript.slice(0, 90)}… (Tone: ${voiceResult.acousticTone})`,
-      ['voice-companion', 'vocal-sentiment']
+      ['voice-companion', 'vocal-sentiment'],
+      'voice'
     );
     if (!entry) {
       addToast('Mood history saving is disabled in Settings.', 'warning');

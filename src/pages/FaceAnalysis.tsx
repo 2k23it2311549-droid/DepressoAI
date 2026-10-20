@@ -88,7 +88,8 @@ export const FaceAnalysis: React.FC = () => {
       analysisResult.dominantEmotion,
       4,
       `Facial check-in: expression appears ${analysisResult.dominantEmotion}`,
-      ['facial-analysis', 'reflection']
+      ['facial-analysis', 'reflection'],
+      'face'
     );
     if (!entry) {
       addToast('Mood history saving is off. Turn it on in Settings to save this reflection.', 'warning');
