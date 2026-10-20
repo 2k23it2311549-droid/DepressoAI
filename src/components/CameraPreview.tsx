@@ -26,7 +26,7 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({
   isLoading = false,
   hasPermission = null,
   permissionStatusName = 'prompt',
-  deviceCount = null,
+  deviceCount: _deviceCount = null,
   onSwitchToUpload,
   onUseDemoFace,
 }) => {

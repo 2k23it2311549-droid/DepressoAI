@@ -44,7 +44,7 @@ export function TopNavbar() {
             <Brain className="w-4 h-4 text-white" />
           </div>
           <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-            EmotionVision <span className="text-teal-400 text-xs font-mono">AI</span>
+            Depresso<span className="text-teal-400 text-xs font-mono">AI</span>
           </span>
         </Link>
 

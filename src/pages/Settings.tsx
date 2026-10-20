@@ -336,7 +336,7 @@ export const Settings: React.FC = () => {
               Mental Wellness & Medical Disclaimer
             </h4>
             <p className="text-xs text-amber-200/90 leading-relaxed">
-              <strong>EmotionVision AI is an educational wellness support companion, NOT a diagnostic medical device.</strong>{' '}
+              <strong>DepressoAI is an educational wellness support companion, NOT a diagnostic medical device.</strong>{' '}
               Facial expressions and sentiment analysis do not diagnose clinical conditions like depression or generalized anxiety disorders.
               If you or someone you know is experiencing acute crisis or thoughts of self-harm, please connect with a qualified healthcare professional or call emergency crisis helplines immediately (e.g., dial <strong>988</strong> in the US & Canada).
             </p>
@@ -348,7 +348,7 @@ export const Settings: React.FC = () => {
         isOpen={showClearModal}
         title={DEMO_MODE ? 'Clear All Local Demo Data?' : 'Clear Local Mood History?'}
         message={DEMO_MODE
-          ? 'This removes EmotionVision data stored in this browser, including mood entries, optional check-in scores, profile, preferences, and notifications. This cannot be undone.'
+          ? 'This removes DepressoAI data stored in this browser, including mood entries, optional check-in scores, profile, preferences, and notifications. This cannot be undone.'
           : 'This permanently deletes mood records saved in this browser. This cannot be undone.'}
         confirmLabel="Clear Data"
         variant="danger"

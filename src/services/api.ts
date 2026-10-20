@@ -177,8 +177,10 @@ export async function authenticate(email: string, password: string, mode: 'login
     // Mode === 'login'
     // Support pre-seeded evaluation accounts
     const isPreSeeded =
-      (normalizedEmail === 'demo@emotionvision.ai' && (password === 'Password12345!' || password === 'Password123!' || password === 'demo123')) ||
-      (normalizedEmail === 'alex.wellness@emotionvision.ai' && (password === 'Password12345!' || password === 'Password123!' || password === 'alex123'));
+      ((normalizedEmail === 'demo@depresso.ai' || normalizedEmail === 'demo@emotionvision.ai') &&
+        (password === 'Password12345!' || password === 'Password123!' || password === 'demo123')) ||
+      ((normalizedEmail === 'alex.wellness@depresso.ai' || normalizedEmail === 'alex.wellness@emotionvision.ai') &&
+        (password === 'Password12345!' || password === 'Password123!' || password === 'alex123'));
 
     if (isPreSeeded) {
       const user: AppUser = { id: `preset-${normalizedEmail}`, email: normalizedEmail, isDemo: true };
@@ -249,13 +251,13 @@ export async function deleteAllScreenings() {
   return request<{ ok: boolean }>('/api/screenings', { method: 'DELETE' });
 }
 
-/** Clear EmotionVision demo data without touching browser data owned by other sites. */
+/** Clear DepressoAI demo data without touching browser data owned by other sites. */
 export function clearLocalDemoData() {
   if (!DEMO_MODE) return;
   try {
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
       const key = localStorage.key(index);
-      if (key?.startsWith('emotionvision_')) localStorage.removeItem(key);
+      if (key?.startsWith('emotionvision_') || key?.startsWith('depressoai_')) localStorage.removeItem(key);
     }
   } catch {
     throw new Error('The browser could not clear local demo data. Check that local storage is available.');

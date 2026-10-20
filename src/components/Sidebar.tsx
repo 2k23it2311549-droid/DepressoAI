@@ -51,7 +51,7 @@ export function Sidebar() {
               <Brain className="w-4 h-4 text-white" />
             </div>
             <div>
-              <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">EmotionVision</span>
+              <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">DepressoAI</span>
               <span className="block text-[11px] font-semibold text-violet-600 dark:text-violet-400">AI Wellness</span>
             </div>
           </div>

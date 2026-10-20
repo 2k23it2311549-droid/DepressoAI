@@ -97,7 +97,7 @@ export const Login: React.FC = () => {
             </div>
             <div className="text-left">
               <span className="text-lg font-bold text-white tracking-tight block">
-                EmotionVision <span className="text-teal-400 font-mono text-sm">AI</span>
+                Depresso<span className="text-teal-400 font-mono text-sm">AI</span>
               </span>
               <span className="text-[10px] text-violet-400 font-semibold uppercase tracking-wider block">
                 Mental Wellness Companion
@@ -244,20 +244,20 @@ export const Login: React.FC = () => {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => fillPresetAccount('demo@emotionvision.ai', 'Password12345!')}
+                onClick={() => fillPresetAccount('demo@depresso.ai', 'Password12345!')}
                 className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group touch-press"
               >
                 <span className="font-semibold text-slate-200 block group-hover:text-teal-300">
                   Primary Demo
                 </span>
                 <span className="text-[10px] text-slate-500 truncate block">
-                  demo@emotionvision.ai
+                  demo@depresso.ai
                 </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => fillPresetAccount('alex.wellness@emotionvision.ai', 'Password12345!')}
+                onClick={() => fillPresetAccount('alex.wellness@depresso.ai', 'Password12345!')}
                 className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 text-left transition-all text-xs cursor-pointer group touch-press"
               >
                 <span className="font-semibold text-slate-200 block group-hover:text-violet-300">
@@ -294,7 +294,7 @@ export const Login: React.FC = () => {
         {/* Back Link */}
         <div className="text-center">
           <Link to="/" className="text-xs text-slate-400 hover:text-white transition-colors">
-            ← Back to EmotionVision AI Home
+            ← Back to DepressoAI Home
           </Link>
         </div>
       </div>

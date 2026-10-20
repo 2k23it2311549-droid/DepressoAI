@@ -1,5 +1,5 @@
 // ============================================================
-// TypeScript Interfaces for EmotionVision AI
+// TypeScript Interfaces for DepressoAI
 // ============================================================
 
 // --- Emotion & Analysis Types ---

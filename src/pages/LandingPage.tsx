@@ -91,7 +91,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <div>
               <span className="text-base font-bold text-white tracking-tight">
-                EmotionVision <span className="text-teal-400 font-mono text-sm">AI</span>
+                Depresso<span className="text-teal-400 font-mono text-sm">AI</span>
               </span>
               <span className="block text-[10px] text-violet-400 font-medium uppercase tracking-wider">
                 Mental Wellness Companion
@@ -422,7 +422,7 @@ export const LandingPage: React.FC = () => {
             <h2 className="text-xs font-bold text-teal-400 uppercase tracking-widest mb-2">
               Simple 3-Step Journey
             </h2>
-            <h3 className="text-3xl font-extrabold text-white">How EmotionVision Works</h3>
+            <h3 className="text-3xl font-extrabold text-white">How DepressoAI Works</h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
@@ -440,7 +440,7 @@ export const LandingPage: React.FC = () => {
               <div className="w-12 h-12 rounded-full bg-teal-500/20 text-teal-400 font-bold flex items-center justify-center text-lg mb-4 border border-teal-500/30">
                 2
               </div>
-              <h4 className="text-base font-bold text-white mb-2">Receive Mindful Insights</h4>
+              <h4 className="text-base font-bold text-white mb-2">Receive DepressoAI Insights</h4>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Review balanced emotional indicators, confidence metrics, and underlying sentiment themes without diagnostic pressure.
               </p>
@@ -471,7 +471,7 @@ export const LandingPage: React.FC = () => {
               Your Well-being, Guarded with Complete Confidentiality
             </h3>
             <p className="text-sm text-slate-300 leading-relaxed mb-6">
-              EmotionVision AI is built strictly as a personal wellness mirror, not a clinical diagnostic system. 
+              DepressoAI is built strictly as a personal wellness mirror, not a clinical diagnostic system. 
               We believe mental wellness tools must respect your digital boundary:
             </p>
 
@@ -505,7 +505,7 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2">
             <Brain className="w-4 h-4 text-violet-400" />
-            <span className="font-semibold text-slate-300">EmotionVision AI</span>
+            <span className="font-semibold text-slate-300">DepressoAI</span>
             <span>— Mental Wellness Companion</span>
           </div>
 
@@ -529,7 +529,7 @@ export const LandingPage: React.FC = () => {
 
           <div className="flex flex-col sm:items-end gap-1 text-center sm:text-right">
             <p className="text-[11px] text-slate-600">
-              © 2026 EmotionVision AI. Built for demo & academic demonstration.
+              © 2026 DepressoAI. Built for demo & academic demonstration.
             </p>
             <p className="text-[11px] text-slate-500">
               Made by <span className="text-slate-400 font-medium">Naitik</span>, <span className="text-slate-400 font-medium">Shubhendu</span>, and <span className="text-slate-400 font-medium">Mohit</span>

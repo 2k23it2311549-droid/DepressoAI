@@ -110,7 +110,7 @@ export const Dashboard: React.FC = () => {
             </div>
             <div className="flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-spin-slow" />
-              <span>Mindful streak active</span>
+              <span>DepressoAI streak active</span>
             </div>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">

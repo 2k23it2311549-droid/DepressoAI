@@ -188,7 +188,7 @@ export const VoiceCompanion: React.FC = () => {
             Voice Emotion &amp; AI Spoken Companion
           </h1>
           <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-            Speak your thoughts freely into the microphone. EmotionVision AI evaluates vocal sentiment and acoustic tone, then responds back in a soothing, supportive AI voice.
+            Speak your thoughts freely into the microphone. DepressoAI evaluates vocal sentiment and acoustic tone, then responds back in a soothing, supportive AI voice.
           </p>
         </div>
 
