@@ -1,7 +1,13 @@
 import { useState, useCallback, useEffect } from 'react';
 
-/** Hook for managing mood history from localStorage with multi-component sync. */
-import { getMoodEntries, saveMoodEntry, deleteMoodEntry, clearMoodHistory } from '../services/moodService';
+/** Hook for managing mood history from localStorage and MongoDB backend with multi-component sync. */
+import {
+  getMoodEntries,
+  saveMoodEntry,
+  deleteMoodEntry,
+  clearMoodHistory,
+  fetchRemoteMoodEntries,
+} from '../services/moodService';
 import type { MoodEntry, EmotionLabel, MoodIntensity } from '../types';
 import { useApp } from '../context/useApp';
 
@@ -24,6 +30,21 @@ export function useMoodHistory() {
     }
   }, []);
 
+  // Sync latest mood entries from MongoDB backend on mount
+  useEffect(() => {
+    let active = true;
+    fetchRemoteMoodEntries()
+      .then((remote) => {
+        if (active && remote && remote.length > 0) {
+          setEntries(remote);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const addEntry = useCallback((
     mood: EmotionLabel,
     intensity: MoodIntensity,
@@ -31,7 +52,7 @@ export function useMoodHistory() {
     tags?: string[],
     source: 'face' | 'text' | 'voice' | 'manual' = 'manual'
   ) => {
-    if (!settings.saveMoodHistory) return null;
+    if (settings.saveMoodHistory === false) return null;
     const newEntry = saveMoodEntry({
       date: new Date().toISOString().split('T')[0],
       mood,

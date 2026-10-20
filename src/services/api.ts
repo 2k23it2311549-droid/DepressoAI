@@ -130,29 +130,31 @@ export async function authenticate(email: string, password: string, mode: 'login
     throw new Error('Use a password of at least 4 characters.');
   }
 
-  // 1. If not explicitly in DEMO_MODE, attempt live Cloud / MongoDB backend
-  if (!DEMO_MODE) {
-    try {
-      const res = await request<{ user: AppUser }>(`/api/auth/${mode}`, {
-        method: 'POST',
-        body: JSON.stringify({ email: normalizedEmail, password }),
-      });
-      setLocalSessionUser(res.user);
-      return res;
-    } catch (error: any) {
-      const msg = error instanceof Error ? error.message : '';
-      // If it's a specific validation or auth error from the backend, rethrow it for user feedback
-      if (
-        msg === 'An account with that email already exists.' ||
-        msg === 'Email or password is incorrect.' ||
-        msg === 'Enter a valid email address.' ||
-        msg === 'Use a password of at least 4 characters.'
-      ) {
-        throw error;
-      }
-      // Otherwise, the backend server is offline or running on static hosting (Vercel/Netlify):
-      // Fall through to seamless local accounts management
+  // 1. Attempt live Cloud / MongoDB backend
+  try {
+    const res = await request<{ user: AppUser }>(`/api/auth/${mode}`, {
+      method: 'POST',
+      body: JSON.stringify({ email: normalizedEmail, password }),
+    });
+    setLocalSessionUser(res.user);
+    // Notify app of session update
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try { window.dispatchEvent(new CustomEvent('depressoai_mood_updated')); } catch {}
     }
+    return res;
+  } catch (error: any) {
+    const msg = error instanceof Error ? error.message : '';
+    // If it's a specific validation or auth error from the backend, rethrow it for user feedback
+    if (
+      msg === 'An account with that email already exists.' ||
+      msg === 'Email or password is incorrect.' ||
+      msg === 'Enter a valid email address.' ||
+      msg === 'Use a password of at least 4 characters.'
+    ) {
+      throw error;
+    }
+    // Otherwise, the backend server is offline or running on static hosting (Vercel/Netlify):
+    // Fall through to seamless local accounts management
   }
 
   // 2. Local Account Management (supports offline, demo, and static web deployments)
@@ -212,15 +214,32 @@ export async function signOut() {
   }
 }
 
-export async function getScreenings() {
-  if (DEMO_MODE) return readDemoScreenings();
-  return (await request<{ records: ScreeningRecord[] }>('/api/screenings')).records;
+export async function getScreenings(): Promise<ScreeningRecord[]> {
+  try {
+    const res = await request<{ records: ScreeningRecord[] }>('/api/screenings');
+    if (Array.isArray(res.records)) {
+      writeDemoScreenings(res.records);
+      return res.records;
+    }
+  } catch {
+    // API offline or guest mode: fallback to local records
+  }
+  return readDemoScreenings();
 }
 
-export async function saveScreening(total: number, mood: number, anxiety: number) {
-  if (DEMO_MODE) {
+export async function saveScreening(total: number, mood: number, anxiety: number): Promise<ScreeningRecord> {
+  try {
+    const res = await request<{ record: ScreeningRecord }>('/api/screenings', {
+      method: 'POST',
+      body: JSON.stringify({ total, mood, anxiety }),
+    });
+    const local = readDemoScreenings();
+    writeDemoScreenings([res.record, ...local.filter((r) => r.id !== res.record.id)]);
+    return res.record;
+  } catch {
+    // Backend offline or guest mode: save locally
     const record: ScreeningRecord = {
-      id: `demo-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      id: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       timestamp: new Date().toISOString(),
       total,
       mood,
@@ -229,26 +248,22 @@ export async function saveScreening(total: number, mood: number, anxiety: number
     writeDemoScreenings([record, ...readDemoScreenings()]);
     return record;
   }
-  return (await request<{ record: ScreeningRecord }>('/api/screenings', {
-    method: 'POST',
-    body: JSON.stringify({ total, mood, anxiety }),
-  })).record;
 }
 
 export async function deleteScreening(id: string) {
-  if (DEMO_MODE) {
-    writeDemoScreenings(readDemoScreenings().filter(record => record.id !== id));
-    return { ok: true };
-  }
-  return request<{ ok: boolean }>(`/api/screenings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  try {
+    await request<{ ok: boolean }>(`/api/screenings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  } catch {}
+  writeDemoScreenings(readDemoScreenings().filter((record) => record.id !== id));
+  return { ok: true };
 }
 
 export async function deleteAllScreenings() {
-  if (DEMO_MODE) {
-    writeDemoScreenings([]);
-    return { ok: true };
-  }
-  return request<{ ok: boolean }>('/api/screenings', { method: 'DELETE' });
+  try {
+    await request<{ ok: boolean }>('/api/screenings', { method: 'DELETE' });
+  } catch {}
+  writeDemoScreenings([]);
+  return { ok: true };
 }
 
 /** Clear DepressoAI demo data without touching browser data owned by other sites. */

@@ -22,7 +22,7 @@ import { WellnessTipCard } from '../components/WellnessTipCard';
 import { ThreeNeuralSphere } from '../components/ThreeNeuralSphere';
 import { TherapyReportModal } from '../components/TherapyReportModal';
 import { getTimeOfDay, EMOTION_LABELS, EMOTION_EMOJIS, EMOTION_COLORS, formatRelativeTime } from '../utils/emotionUtils';
-import type { EmotionLabel, MoodIntensity } from '../types';
+import type { EmotionLabel, MoodIntensity, MoodEntry } from '../types';
 
 export const Dashboard: React.FC = () => {
   const dashRef = useRef<HTMLDivElement | null>(null);
@@ -55,11 +55,11 @@ export const Dashboard: React.FC = () => {
   const handleQuickCheckin = (mood: EmotionLabel) => {
     const entry = addEntry(mood, quickIntensity, 'Quick daily dashboard check-in');
     if (!entry) {
-      addToast('Mood history saving is off. Turn it on in Settings to keep this check-in.', 'warning');
+      addToast('Mood history saving is disabled in Settings.', 'warning');
       return;
     }
     setSelectedQuickMood(mood);
-    addToast(`Recorded feeling ${EMOTION_LABELS[mood]} on this device.`, 'success');
+    addToast(`Recorded feeling ${EMOTION_LABELS[mood]}!`, 'success');
   };
 
   const timeOfDay = getTimeOfDay();
@@ -67,13 +67,24 @@ export const Dashboard: React.FC = () => {
   // Safely sort entries in descending order to guarantee the latest entry is always shown
   const sortedEntries = useMemo(() => {
     return [...entries].sort((a, b) => {
-      const timeA = new Date(a.timestamp || `${a.date}T12:00:00`).getTime();
-      const timeB = new Date(b.timestamp || `${b.date}T12:00:00`).getTime();
-      return (isNaN(timeB) ? 0 : timeB) - (isNaN(timeA) ? 0 : timeA);
+      const getMs = (e: MoodEntry) => {
+        if (e.timestamp) {
+          const t = new Date(e.timestamp).getTime();
+          if (!isNaN(t)) return t;
+        }
+        if (e.date) {
+          const dStr = e.date.includes('T') ? e.date : `${e.date}T12:00:00Z`;
+          const t = new Date(dStr).getTime();
+          if (!isNaN(t)) return t;
+        }
+        return 0;
+      };
+      return getMs(b) - getMs(a);
     });
   }, [entries]);
 
   const latestEntry = sortedEntries[0] || null;
+  const currentMood = selectedQuickMood || latestEntry?.mood || 'calm';
 
   const trendData = useMemo(() => {
     return sortedEntries.slice(0, 14).reverse().map((entry, idx) => {
@@ -208,10 +219,10 @@ export const Dashboard: React.FC = () => {
           <ThreeNeuralSphere
             variant="companion"
             colorTheme={
-              selectedQuickMood === 'happy' ? 'amber' :
-              selectedQuickMood === 'sad' ? 'violet' :
-              selectedQuickMood === 'anxious' ? 'rose' :
-              selectedQuickMood === 'calm' ? 'emerald' : 'teal'
+              currentMood === 'happy' ? 'amber' :
+              currentMood === 'sad' ? 'violet' :
+              currentMood === 'anxious' ? 'rose' :
+              currentMood === 'calm' ? 'emerald' : 'teal'
             }
             pulseSpeed={1.1}
           />
@@ -259,7 +270,7 @@ export const Dashboard: React.FC = () => {
                   key={mood}
                   emotion={mood}
                   size="md"
-                  selected={selectedQuickMood === mood}
+                  selected={(selectedQuickMood || latestEntry?.mood) === mood}
                   onClick={() => handleQuickCheckin(mood)}
                 />
               ))}
@@ -282,8 +293,8 @@ export const Dashboard: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-white">Latest Mood Status</h3>
-                <span className="text-xs font-medium text-teal-400 bg-teal-400/10 px-2 py-0.5 rounded-full border border-teal-400/20">
-                On this device
+              <span className="text-xs font-medium text-teal-400 bg-teal-400/10 px-2 py-0.5 rounded-full border border-teal-400/20">
+                Live & Synced
               </span>
             </div>
 

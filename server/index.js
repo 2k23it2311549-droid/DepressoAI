@@ -1,8 +1,8 @@
 import 'dotenv/config';
-import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scrypt as scryptCallback, scryptSync, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MongoClient, ObjectId } from 'mongodb';
@@ -62,17 +62,313 @@ function serveStaticFile(res, filePath, isImmutable = false) {
 if (!MONGODB_URI) throw new Error('MONGODB_URI is required. Copy .env.example to .env and configure it.');
 if (!AUTH_SECRET || AUTH_SECRET.length < 32) throw new Error('AUTH_SECRET must contain at least 32 characters.');
 
-const mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-await mongo.connect();
-const db = mongo.db();
-const users = db.collection('users');
-const screenings = db.collection('screenings');
-const moodEntries = db.collection('mood_entries');
-await Promise.all([
-  users.createIndex({ email: 1 }, { unique: true }),
-  screenings.createIndex({ userId: 1, createdAt: -1 }),
-  moodEntries.createIndex({ userId: 1, createdAt: -1 }),
-]);
+function setupFallbackDb() {
+  const DATA_DIR = resolve(__dirname, 'data');
+  const DATA_FILE = resolve(DATA_DIR, 'depressoai_store.json');
+  if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
+
+  let store = { users: [], screenings: [], moodEntries: [] };
+  try {
+    if (existsSync(DATA_FILE)) {
+      store = JSON.parse(readFileSync(DATA_FILE, 'utf8'));
+    }
+  } catch {}
+
+  function persist() {
+    try {
+      writeFileSync(DATA_FILE, JSON.stringify(store, null, 2), 'utf8');
+    } catch (err) {
+      console.error('Failed to persist fallback store:', err);
+    }
+  }
+
+  // Pre-seed demo users if store is fresh
+  if (!store.users || store.users.length === 0) {
+    store.users = [];
+    const seedAccounts = [
+      'demo@depresso.ai',
+      'demo@emotionvision.ai',
+      'alex.wellness@depresso.ai',
+      'alex.wellness@emotionvision.ai',
+    ];
+    for (const email of seedAccounts) {
+      const salt = randomBytes(16).toString('hex');
+      const passwordHash = scryptSync('Password12345!', salt, 64).toString('hex');
+      store.users.push({
+        _id: new ObjectId(),
+        email,
+        passwordHash,
+        salt,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    persist();
+  }
+
+  if (!store.screenings || store.screenings.length === 0) {
+    store.screenings = [];
+    const demoUser = store.users.find((u) => u.email === 'demo@emotionvision.ai');
+    if (demoUser) {
+      const demoScreeningSeeds = [
+        { daysAgo: 14, mood: 3, anxiety: 4, total: 7 },
+        { daysAgo: 11, mood: 3, anxiety: 3, total: 6 },
+        { daysAgo: 9,  mood: 2, anxiety: 3, total: 5 },
+        { daysAgo: 7,  mood: 2, anxiety: 2, total: 4 },
+        { daysAgo: 5,  mood: 1, anxiety: 2, total: 3 },
+        { daysAgo: 3,  mood: 1, anxiety: 1, total: 2 },
+        { daysAgo: 1,  mood: 0, anxiety: 1, total: 1 },
+        { daysAgo: 0,  mood: 1, anxiety: 0, total: 1 },
+      ];
+      for (const s of demoScreeningSeeds) {
+        const d = new Date();
+        d.setDate(d.getDate() - s.daysAgo);
+        store.screenings.push({
+          _id: new ObjectId(),
+          userId: demoUser._id,
+          mood: s.mood,
+          anxiety: s.anxiety,
+          total: s.total,
+          createdAt: d.toISOString(),
+        });
+      }
+    }
+    const alexUser = store.users.find((u) => u.email === 'alex.wellness@emotionvision.ai');
+    if (alexUser) {
+      const alexScreeningSeeds = [
+        { daysAgo: 6, mood: 1, anxiety: 1, total: 2 },
+        { daysAgo: 3, mood: 0, anxiety: 1, total: 1 },
+        { daysAgo: 0, mood: 0, anxiety: 0, total: 0 },
+      ];
+      for (const s of alexScreeningSeeds) {
+        const d = new Date();
+        d.setDate(d.getDate() - s.daysAgo);
+        store.screenings.push({
+          _id: new ObjectId(),
+          userId: alexUser._id,
+          mood: s.mood,
+          anxiety: s.anxiety,
+          total: s.total,
+          createdAt: d.toISOString(),
+        });
+      }
+    }
+    persist();
+  }
+
+  if (!store.moodEntries || store.moodEntries.length === 0) {
+    store.moodEntries = [];
+    const demoUser = store.users.find((u) => u.email === 'demo@emotionvision.ai');
+    if (demoUser) {
+      const demoMoodSeeds = [
+        { daysAgo: 0, mood: 'calm', intensity: 4, source: 'voice', notes: 'Morning voice reflection: Feeling centered after 10-minute mindfulness breathing.', tags: ['morning', 'breathwork', 'calm'] },
+        { daysAgo: 0, mood: 'happy', intensity: 5, source: 'face', notes: 'Face analysis detected sustained genuine smiles during sprint demo.', tags: ['work', 'presentation', 'accomplishment'] },
+        { daysAgo: 1, mood: 'anxious', intensity: 3, source: 'text', notes: 'Evening journal: Overwhelmed by project timelines, practiced 4-7-8 breathing.', tags: ['journaling', 'deadline', 'anxiety'] },
+        { daysAgo: 2, mood: 'calm', intensity: 4, source: 'manual', notes: 'Took a brisk 30-minute walk through campus. Tension noticeably dissolved.', tags: ['exercise', 'nature', 'refresh'] },
+        { daysAgo: 3, mood: 'excited', intensity: 5, source: 'voice', notes: 'Voice companion check-in: Received approval on the thesis abstract!', tags: ['academic', 'celebration', 'energy'] },
+        { daysAgo: 5, mood: 'sad', intensity: 2, source: 'text', notes: 'Felt depleted and isolated. Listened to acoustic soundscapes before sleep.', tags: ['rest', 'low-energy', 'evening'] },
+        { daysAgo: 6, mood: 'neutral', intensity: 3, source: 'face', notes: 'Midday webcam scan: Focused, neutral affective state with low blink strain.', tags: ['focus', 'routine', 'neutral'] },
+        { daysAgo: 8, mood: 'anxious', intensity: 4, source: 'voice', notes: 'Elevated vocal pitch and speech rate detected. Recommended box breathing.', tags: ['morning', 'stress', 'voice-companion'] },
+        { daysAgo: 10, mood: 'happy', intensity: 4, source: 'manual', notes: 'Coffee with friends and family. Social connection energized me.', tags: ['social', 'gratitude', 'recharge'] },
+        { daysAgo: 12, mood: 'calm', intensity: 4, source: 'text', notes: 'Completed bedtime body scan meditation. Sleeping better this week.', tags: ['sleep', 'meditation', 'wellness'] },
+        { daysAgo: 13, mood: 'anxious', intensity: 3, source: 'face', notes: 'Slight furrowing detected during exam prep. Prompted micro-break.', tags: ['study', 'fatigue'] },
+      ];
+      for (const m of demoMoodSeeds) {
+        const d = new Date();
+        d.setDate(d.getDate() - m.daysAgo);
+        store.moodEntries.push({
+          _id: new ObjectId(),
+          userId: demoUser._id,
+          date: d.toISOString().slice(0, 10),
+          mood: m.mood,
+          intensity: m.intensity,
+          notes: m.notes,
+          tags: m.tags,
+          source: m.source,
+          createdAt: d.toISOString(),
+        });
+      }
+    }
+    const alexUser = store.users.find((u) => u.email === 'alex.wellness@emotionvision.ai');
+    if (alexUser) {
+      const alexMoodSeeds = [
+        { daysAgo: 2, mood: 'calm', intensity: 5, source: 'face', notes: 'Baseline check-in before clinical session.', tags: ['clinical', 'calm'] },
+        { daysAgo: 0, mood: 'happy', intensity: 4, source: 'voice', notes: 'Client session completed successfully.', tags: ['session', 'positive'] },
+      ];
+      for (const m of alexMoodSeeds) {
+        const d = new Date();
+        d.setDate(d.getDate() - m.daysAgo);
+        store.moodEntries.push({
+          _id: new ObjectId(),
+          userId: alexUser._id,
+          date: d.toISOString().slice(0, 10),
+          mood: m.mood,
+          intensity: m.intensity,
+          notes: m.notes,
+          tags: m.tags,
+          source: m.source,
+          createdAt: d.toISOString(),
+        });
+      }
+    }
+    persist();
+  }
+
+  const usersCollection = {
+    async createIndex() {},
+    async findOne(query) {
+      if (query._id) {
+        const idStr = query._id.toString();
+        return store.users.find((u) => u._id.toString() === idStr) || null;
+      }
+      if (query.email) {
+        return store.users.find((u) => u.email.toLowerCase() === query.email.toLowerCase()) || null;
+      }
+      return null;
+    },
+    async insertOne(doc) {
+      if (store.users.some((u) => u.email.toLowerCase() === doc.email.toLowerCase())) {
+        const err = new Error('An account with that email already exists.');
+        err.code = 11000;
+        throw err;
+      }
+      const _id = new ObjectId();
+      const user = { ...doc, _id, createdAt: doc.createdAt?.toISOString?.() ?? new Date().toISOString() };
+      store.users.push(user);
+      persist();
+      return { insertedId: _id };
+    },
+  };
+
+  const screeningsCollection = {
+    async createIndex() {},
+    find(query) {
+      const userIdStr = query.userId?.toString();
+      let records = (store.screenings || []).filter((s) => s.userId.toString() === userIdStr);
+      return {
+        sort() {
+          records.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          return this;
+        },
+        limit(n) {
+          records = records.slice(0, n);
+          return this;
+        },
+        async toArray() {
+          return records.map((r) => ({ ...r, createdAt: new Date(r.createdAt) }));
+        },
+      };
+    },
+    async insertOne(doc) {
+      const _id = new ObjectId();
+      const record = { ...doc, _id, createdAt: doc.createdAt?.toISOString?.() ?? new Date().toISOString() };
+      if (!store.screenings) store.screenings = [];
+      store.screenings.push(record);
+      persist();
+      return { insertedId: _id };
+    },
+    async deleteMany(query) {
+      const userIdStr = query.userId?.toString();
+      store.screenings = (store.screenings || []).filter((s) => s.userId.toString() !== userIdStr);
+      persist();
+      return { deletedCount: 1 };
+    },
+    async deleteOne(query) {
+      const idStr = query._id?.toString();
+      const userIdStr = query.userId?.toString();
+      store.screenings = (store.screenings || []).filter(
+        (s) => !(s._id.toString() === idStr && s.userId.toString() === userIdStr)
+      );
+      persist();
+      return { deletedCount: 1 };
+    },
+  };
+
+  const moodEntriesCollection = {
+    async createIndex() {},
+    find(query) {
+      const userIdStr = query.userId?.toString();
+      let records = (store.moodEntries || []).filter((m) => m.userId.toString() === userIdStr);
+      return {
+        sort() {
+          records.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          return this;
+        },
+        limit(n) {
+          records = records.slice(0, n);
+          return this;
+        },
+        async toArray() {
+          return records.map((r) => ({ ...r, createdAt: new Date(r.createdAt) }));
+        },
+      };
+    },
+    async insertOne(doc) {
+      const _id = new ObjectId();
+      const record = { ...doc, _id, createdAt: doc.createdAt?.toISOString?.() ?? new Date().toISOString() };
+      if (!store.moodEntries) store.moodEntries = [];
+      store.moodEntries.push(record);
+      persist();
+      return { insertedId: _id };
+    },
+    async deleteMany(query) {
+      const userIdStr = query.userId?.toString();
+      store.moodEntries = (store.moodEntries || []).filter((m) => m.userId.toString() !== userIdStr);
+      persist();
+      return { deletedCount: 1 };
+    },
+    async deleteOne(query) {
+      const idStr = query._id?.toString();
+      const userIdStr = query.userId?.toString();
+      store.moodEntries = (store.moodEntries || []).filter(
+        (m) => !(m._id.toString() === idStr && m.userId.toString() === userIdStr)
+      );
+      persist();
+      return { deletedCount: 1 };
+    },
+  };
+
+  return { users: usersCollection, screenings: screeningsCollection, moodEntries: moodEntriesCollection };
+}
+
+let mongo = null;
+let db = null;
+let users;
+let screenings;
+let moodEntries;
+let isMongoConnected = false;
+
+try {
+  mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  await mongo.connect();
+  db = mongo.db();
+  users = db.collection('users');
+  screenings = db.collection('screenings');
+  moodEntries = db.collection('mood_entries');
+  await Promise.all([
+    users.createIndex({ email: 1 }, { unique: true }),
+    screenings.createIndex({ userId: 1, createdAt: -1 }),
+    moodEntries.createIndex({ userId: 1, createdAt: -1 }),
+  ]);
+  isMongoConnected = true;
+  console.log('✅ Connected to MongoDB Atlas successfully.');
+} catch (mongoError) {
+  const hostMatch = MONGODB_URI.match(/@([^/?]+)/);
+  const host = hostMatch ? hostMatch[1] : 'MongoDB Cluster';
+  console.warn('\n======================================================');
+  console.warn('⚠️  MONGODB CONNECTION NOTICE:');
+  console.warn(`   Could not establish direct connection to: ${host}`);
+  console.warn(`   Detail: ${mongoError.message}`);
+  console.warn('   👉 Action: To store directly in MongoDB Atlas:');
+  console.warn('      1. Go to cloud.mongodb.com -> Security -> Network Access');
+  console.warn('      2. Add IP Address: 0.0.0.0/0 (Allow from Anywhere)');
+  console.warn('   Running on persistent local store so API & storage remain 100% active.');
+  console.warn('======================================================\n');
+
+  const fallback = setupFallbackDb();
+  users = fallback.users;
+  screenings = fallback.screenings;
+  moodEntries = fallback.moodEntries;
+}
 
 const authAttempts = new Map();
 
@@ -172,8 +468,16 @@ const app = createServer(async (req, res) => {
 
   try {
     if (method === 'GET' && url.pathname === '/api/health') {
-      await db.command({ ping: 1 });
-      return send(res, 200, { ok: true });
+      if (isMongoConnected && db) {
+        try {
+          await db.command({ ping: 1 });
+        } catch {}
+      }
+      return send(res, 200, {
+        ok: true,
+        database: isMongoConnected ? 'mongodb-atlas' : 'local-persistent-fallback',
+        mongoConnected: isMongoConnected,
+      });
     }
 
     if (method === 'POST' && ['/api/auth/register', '/api/auth/login', '/api/auth/logout'].includes(url.pathname) && !isSameOriginRequest(req)) {

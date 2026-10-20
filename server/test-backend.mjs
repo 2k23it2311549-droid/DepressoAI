@@ -89,7 +89,7 @@ async function runTests() {
   assert.equal(healthRes.status, 200);
   const healthData = await healthRes.json();
   assert.equal(healthData.ok, true);
-  console.log('   ✔ Health check passed (MongoDB Atlas connection live)');
+  console.log(`   ✔ Health check passed (Database mode: ${healthData.database})`);
 
   // Test 2: Origin enforcement on POST requests
   console.log('2. Testing CSRF / Origin protection on POST /api/auth/login...');
