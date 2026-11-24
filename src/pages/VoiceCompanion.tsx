@@ -19,6 +19,8 @@ import { useMoodHistory } from '../hooks/useMoodHistory';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { voiceSynthesis, VOICE_PERSONAS, type VoicePersona } from '../services/voiceSynthesisService';
 import { analyzeVoice } from '../services/voiceEmotionService';
+import { warmupWhisperWorker } from '../services/whisperService';
+import { warmupTextWorker } from '../services/textAnalysisService';
 import { AudioVisualizer } from '../components/AudioVisualizer';
 import { AnalysisResultCard } from '../components/AnalysisResultCard';
 import { LoadingAnimation } from '../components/LoadingAnimation';
@@ -65,8 +67,10 @@ export const VoiceCompanion: React.FC = () => {
   const [voiceRate, setVoiceRate] = useState<number>(1.0);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
-  // Auto-stop synthesis when unmounting
+  // Preload on-device Whisper & DistilRoBERTa workers and stop synthesis on unmount
   useEffect(() => {
+    warmupWhisperWorker();
+    warmupTextWorker();
     return () => {
       voiceSynthesis.stop();
     };
@@ -81,25 +85,17 @@ export const VoiceCompanion: React.FC = () => {
 
   // Trigger Voice Emotion Analysis
   const handleAnalyze = async () => {
-    let currentTranscript = recState.transcript.trim();
+    const currentTranscript = recState.transcript.trim();
     const currentMetrics = recState.metrics;
+    const currentAudioBlob = recState.audioBlob;
 
     if (recState.isRecording) {
       stopRecording();
-      if (!currentTranscript) {
-        const estDuration = Math.max(1, recState.recordingTime);
-        currentTranscript = `Voice check-in recorded (${estDuration}s) with acoustic tone.`;
-      }
     }
 
-    if (!currentTranscript && !recState.audioBlob && !recState.audioUrl) {
+    if (!currentTranscript && !currentAudioBlob && !recState.audioUrl) {
       addToast('Please record a voice check-in or choose a sample prompt first.', 'warning');
       return;
-    }
-
-    if (!currentTranscript) {
-      const dur = recState.metrics?.durationSeconds || 3;
-      currentTranscript = `Voice check-in recorded (${dur}s) with acoustic tone.`;
     }
 
     setIsAnalyzing(true);
@@ -109,7 +105,7 @@ export const VoiceCompanion: React.FC = () => {
     setIsSpeaking(false);
 
     try {
-      const result = await analyzeVoice(currentTranscript, currentMetrics, setAnalysisProgress);
+      const result = await analyzeVoice(currentTranscript, currentMetrics, setAnalysisProgress, currentAudioBlob);
       setVoiceResult(result);
       addToast('Voice emotion reflection ready!', 'success');
 

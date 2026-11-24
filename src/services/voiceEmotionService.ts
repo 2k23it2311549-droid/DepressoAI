@@ -1,5 +1,6 @@
 import type { EmotionLabel, EmotionScore, VoiceAnalysisResult } from '../types';
 import { analyzeText } from './textAnalysisService';
+import { transcribeAudioBlob } from './whisperService';
 import { emotionSelfCareSuggestions } from '../data/mockData';
 import type { VoiceMetrics } from '../hooks/useVoiceRecorder';
 
@@ -40,12 +41,27 @@ export async function analyzeVoice(
   transcript: string,
   metrics?: VoiceMetrics | null,
   onProgress?: (message: string) => void,
+  audioBlob?: Blob | null,
 ): Promise<VoiceAnalysisResult> {
-  const cleanTranscript = transcript.trim();
-  const hasAcousticAudio = Boolean(metrics && (metrics.durationSeconds > 0 || metrics.averageVolume > 0));
+  let cleanTranscript = transcript.trim();
+  const hasAcousticAudio = Boolean(audioBlob || (metrics && (metrics.durationSeconds > 0 || metrics.averageVolume > 0)));
 
   if (cleanTranscript.length < 3 && !hasAcousticAudio) {
     throw new Error('Please speak a few words or select a sample voice prompt to analyze.');
+  }
+
+  // Universal browser fallback: when Web Speech API produced no transcript
+  // (e.g. Firefox, Safari, or offline), transcribe the recorded audio on-device
+  // using quantized Whisper-tiny before running emotion classification.
+  if (cleanTranscript.length < 3 && audioBlob) {
+    try {
+      const whisperText = (await transcribeAudioBlob(audioBlob, onProgress)).trim();
+      if (whisperText.length >= 3) {
+        cleanTranscript = whisperText;
+      }
+    } catch (err) {
+      console.warn('Whisper on-device transcription unavailable, falling back to acoustic prosody:', err);
+    }
   }
 
   // Derive acoustic characteristics

@@ -50,6 +50,10 @@ async function loadVoiceEmotionService() {
     MOCK_ANALYZE_TEXT_CODE
   );
   source = source.replace(
+    "import { transcribeAudioBlob } from './whisperService';",
+    "const transcribeAudioBlob = async (_blob) => globalThis.__mockWhisperTranscript ?? '';"
+  );
+  source = source.replace(
     "import { emotionSelfCareSuggestions } from '../data/mockData';",
     MOCK_SUGGESTIONS_CODE
   );
@@ -221,4 +225,24 @@ test('DistilRoBERTa model on-device pipeline classifies voice spoken prompts cor
   const angryPredictions = await classifier(angryPrompt, { top_k: null });
   assert.equal(angryPredictions[0].label, 'anger');
   assert.ok(angryPredictions[0].score > 0.9, `Expected anger score > 0.9, got ${angryPredictions[0].score}`);
+});
+
+test('analyzeVoice transcribes audioBlob via Whisper fallback when transcript is empty', async () => {
+  globalThis.__mockWhisperTranscript = 'I feel relieved and proud after finishing my presentation today';
+  globalThis.__mockDominantEmotion = 'happy';
+  globalThis.__mockConfidence = 0.91;
+
+  const fakeBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
+  const result = await voiceService.analyzeVoice('', {
+    durationSeconds: 5,
+    speechRateWpm: 130,
+    averageVolume: 50,
+    vocalEnergy: 'Balanced & Steady',
+    wordCount: 0,
+  }, undefined, fakeBlob);
+
+  assert.equal(result.transcript, 'I feel relieved and proud after finishing my presentation today');
+  assert.equal(result.dominantEmotion, 'happy');
+
+  delete globalThis.__mockWhisperTranscript;
 });
