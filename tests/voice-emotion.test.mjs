@@ -246,3 +246,25 @@ test('analyzeVoice transcribes audioBlob via Whisper fallback when transcript is
 
   delete globalThis.__mockWhisperTranscript;
 });
+
+test('analyzeVoice rejects non-speech recordings like hand clapping ([APPLAUSE])', async () => {
+  assert.equal(voiceService.stripNonSpeechTokens('[APPLAUSE] (clapping) *music*'), '');
+  assert.equal(voiceService.stripNonSpeechTokens('[BLANK_AUDIO] I feel calm today.'), 'I feel calm today.');
+
+  globalThis.__mockWhisperTranscript = '[APPLAUSE]';
+  const clapBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
+
+  await assert.rejects(
+    () =>
+      voiceService.analyzeVoice('', {
+        durationSeconds: 3,
+        speechRateWpm: 0,
+        averageVolume: 78,
+        vocalEnergy: 'Expressive & Energetic',
+        wordCount: 0,
+      }, undefined, clapBlob),
+    /No clear speech detected in the recording/i,
+  );
+
+  delete globalThis.__mockWhisperTranscript;
+});

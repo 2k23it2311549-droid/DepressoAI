@@ -37,13 +37,25 @@ const EMPATHETIC_SPOKEN_REFLECTIONS: Record<EmotionLabel, (text: string, tone: s
     `Your voice carries a soothing, grounded peace. Speaking with such centered presence is restorative for both your mind and body. Cherish this serene state.`,
 };
 
+/**
+ * Strip Whisper/ASR non-speech event tags (e.g. [APPLAUSE], [CLAPPING],
+ * (music), *cough*, [BLANK_AUDIO], [SILENCE]) so percussive sounds or
+ * ambient noise are not treated as spoken words.
+ */
+export function stripNonSpeechTokens(text: string): string {
+  return text
+    .replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export async function analyzeVoice(
   transcript: string,
   metrics?: VoiceMetrics | null,
   onProgress?: (message: string) => void,
   audioBlob?: Blob | null,
 ): Promise<VoiceAnalysisResult> {
-  let cleanTranscript = transcript.trim();
+  let cleanTranscript = stripNonSpeechTokens(transcript);
   const hasAcousticAudio = Boolean(audioBlob || (metrics && (metrics.durationSeconds > 0 || metrics.averageVolume > 0)));
 
   if (cleanTranscript.length < 3 && !hasAcousticAudio) {
@@ -54,13 +66,25 @@ export async function analyzeVoice(
   // (e.g. Firefox, Safari, or offline), transcribe the recorded audio on-device
   // using quantized Whisper-tiny before running emotion classification.
   if (cleanTranscript.length < 3 && audioBlob) {
+    let whisperFailed = false;
     try {
-      const whisperText = (await transcribeAudioBlob(audioBlob, onProgress)).trim();
+      const whisperRaw = await transcribeAudioBlob(audioBlob, onProgress);
+      const whisperText = stripNonSpeechTokens(whisperRaw);
       if (whisperText.length >= 3) {
         cleanTranscript = whisperText;
       }
     } catch (err) {
+      whisperFailed = true;
       console.warn('Whisper on-device transcription unavailable, falling back to acoustic prosody:', err);
+    }
+
+    // If Whisper ran on a real recording and found no spoken words (e.g. hand
+    // clapping, tapping, silence, or background noise), reject instead of
+    // guessing an emotion from raw volume.
+    if (!whisperFailed && cleanTranscript.length < 3) {
+      throw new Error(
+        'No clear speech detected in the recording. Clapping, tapping, or background noise cannot be analyzed as voice emotion—please speak a few words clearly.',
+      );
     }
   }
 
