@@ -280,10 +280,11 @@ export function useVoiceRecorder() {
       setState(prev => ({ ...prev, hasPermission: true }));
     } catch (err) {
       console.error('Microphone recording error:', err);
+      const errName = err instanceof Error ? err.name : '';
       let message = 'Could not access microphone.';
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         message = 'Microphone permission was denied. Please allow microphone access in your browser address bar.';
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
         message = 'No microphone device found on your system. You can also test with a sample voice prompt below.';
       }
       setState(prev => ({
