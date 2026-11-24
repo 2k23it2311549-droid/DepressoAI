@@ -1,4 +1,4 @@
-# EmotionVision AI 🧠🌿
+#  DepressoAI 🧠🌿
 ### Mental Wellness Check-in Prototype
 
 A modern, responsive, privacy-first mental wellness web application built with **React 19**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **Lucide Icons**, and **Recharts**.
