@@ -189,7 +189,7 @@ function cropCenterFace(image: HTMLImageElement): string {
   return renderGrayscaleCrop(image, sourceX, sourceY, side, side);
 }
 
-async function cropLargestFace(imageData: string): Promise<string> {
+async function cropLargestFace(imageData: string): Promise<{ croppedFace: string; faceDetected: boolean }> {
   const image = new Image();
   image.src = imageData;
   await image.decode();
@@ -214,7 +214,10 @@ async function cropLargestFace(imageData: string): Promise<string> {
         const centerY = box.originY + box.height / 2;
         const sourceX = centerX - side / 2;
         const sourceY = centerY - side / 2;
-        return renderGrayscaleCrop(image, sourceX, sourceY, side, side);
+        return {
+          croppedFace: renderGrayscaleCrop(image, sourceX, sourceY, side, side),
+          faceDetected: true,
+        };
       }
     } catch (err) {
       // Detection failed for this image — fall through to center crop
@@ -226,7 +229,45 @@ async function cropLargestFace(imageData: string): Promise<string> {
   }
 
   // Gracefully fall back to center portrait framing if no face bounding box was returned
-  return cropCenterFace(image);
+  return { croppedFace: cropCenterFace(image), faceDetected: false };
+}
+
+/**
+ * Normalize raw FER2013 model outputs (supporting both human-readable labels
+ * and generic `label_N` indices) into sorted `EmotionScore[]`.
+ */
+export function mapFerPredictions(raw: RawPrediction[]): EmotionScore[] {
+  const byEmotion = new Map<EmotionLabel, number>();
+  for (const item of raw) {
+    const genericId = /^label_(\d+)$/i.exec(item.label);
+    let emotionKey: EmotionLabel | undefined;
+    if (genericId) {
+      const idx = Number(genericId[1]);
+      emotionKey = FER_LABELS[idx]?.emotion;
+    } else {
+      const norm = item.label.toLowerCase().trim();
+      emotionKey = FER_SYNONYMS[norm] || FER_LABELS.find((l) => l.label.toLowerCase() === norm)?.emotion;
+    }
+    if (emotionKey && Number.isFinite(item.score)) {
+      byEmotion.set(emotionKey, item.score);
+    }
+  }
+
+  const emotions: EmotionScore[] = FER_LABELS.map(({ emotion }) => ({
+    emotion,
+    label:
+      emotion === 'disgusted'
+        ? 'Disgust'
+        : emotion === 'fearful'
+          ? 'Fear'
+          : emotion.charAt(0).toUpperCase() + emotion.slice(1),
+    confidence: byEmotion.get(emotion) ?? 0,
+  })).sort((a, b) => b.confidence - a.confidence);
+
+  if (emotions.every((item) => item.confidence === 0)) {
+    throw new Error('The FER2013 model returned an unsupported result. Please try again.');
+  }
+  return emotions;
 }
 
 // ---------------------------------------------------------------------------
@@ -251,40 +292,11 @@ export async function analyzeFace(
           reader.readAsDataURL(imageData);
         });
 
-  const faceCrop = await cropLargestFace(dataUrl);
+  const { croppedFace, faceDetected } = await cropLargestFace(dataUrl);
   onProgress?.('Loading the FER2013 on-device model…');
-  const raw = await classify(faceCrop, onProgress);
+  const raw = await classify(croppedFace, onProgress);
 
-  const byEmotion = new Map<EmotionLabel, number>();
-  for (const item of raw) {
-    const genericId = /^label_(\d+)$/i.exec(item.label);
-    let emotionKey: EmotionLabel | undefined;
-    if (genericId) {
-      const idx = Number(genericId[1]);
-      emotionKey = FER_LABELS[idx]?.emotion;
-    } else {
-      const norm = item.label.toLowerCase().trim();
-      emotionKey = FER_SYNONYMS[norm] || FER_LABELS.find((l) => l.label.toLowerCase() === norm)?.emotion;
-    }
-    if (emotionKey) {
-      byEmotion.set(emotionKey, item.score);
-    }
-  }
-
-  const emotions: EmotionScore[] = FER_LABELS.map(({ emotion }) => ({
-    emotion,
-    label:
-      emotion === 'disgusted'
-        ? 'Disgust'
-        : emotion === 'fearful'
-          ? 'Fear'
-          : emotion.charAt(0).toUpperCase() + emotion.slice(1),
-    confidence: byEmotion.get(emotion) ?? 0,
-  })).sort((a, b) => b.confidence - a.confidence);
-
-  if (emotions.every((item) => item.confidence === 0)) {
-    throw new Error('The FER2013 model returned an unsupported result. Please try again.');
-  }
+  const emotions = mapFerPredictions(raw);
 
   const dominantEmotion = emotions[0].emotion;
   const suggestions = emotionSelfCareSuggestions[dominantEmotion] ?? [];
@@ -295,7 +307,7 @@ export async function analyzeFace(
     dominantEmotion,
     emotions,
     confidence: emotions[0].confidence,
-    faceDetected: true,
+    faceDetected,
     wellnessTip,
     disclaimer:
       'FER2013 model estimate of visible facial expression only. It cannot reliably identify someone\u2019s feelings or mental health, and is not a diagnosis.',

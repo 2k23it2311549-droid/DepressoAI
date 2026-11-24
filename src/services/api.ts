@@ -67,8 +67,25 @@ const LOCAL_ACCOUNTS_KEY = 'emotionvision_local_accounts';
 export interface LocalAccount {
   id: string;
   email: string;
-  password?: string;
+  password?: string; // legacy plaintext field (migrated on login if present)
+  passwordHash?: string;
+  salt?: string;
   createdAt: string;
+}
+
+async function hashLocalPassword(password: string, salt: string): Promise<string> {
+  if (typeof globalThis.crypto?.subtle?.digest !== 'function') {
+    throw new Error('Secure local hashing is unavailable in this environment.');
+  }
+  const data = new TextEncoder().encode(`${salt}:${password}`);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function generateSalt(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function getLocalAccounts(): LocalAccount[] {
@@ -165,10 +182,13 @@ export async function authenticate(email: string, password: string, mode: 'login
     if (existingAccount) {
       throw new Error('An account with that email already exists.');
     }
+    const salt = generateSalt();
+    const passwordHash = await hashLocalPassword(password, salt);
     const newAccount: LocalAccount = {
       id: `local-${Date.now()}`,
       email: normalizedEmail,
-      password: password,
+      passwordHash,
+      salt,
       createdAt: new Date().toISOString(),
     };
     saveLocalAccounts([newAccount, ...accounts]);
@@ -194,7 +214,12 @@ export async function authenticate(email: string, password: string, mode: 'login
       throw new Error('Email or password is incorrect.');
     }
 
-    if (existingAccount.password && existingAccount.password !== password) {
+    if (existingAccount.passwordHash && existingAccount.salt) {
+      const candidateHash = await hashLocalPassword(password, existingAccount.salt);
+      if (candidateHash !== existingAccount.passwordHash) {
+        throw new Error('Email or password is incorrect.');
+      }
+    } else if (existingAccount.password && existingAccount.password !== password) {
       throw new Error('Email or password is incorrect.');
     }
 

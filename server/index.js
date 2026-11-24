@@ -468,15 +468,19 @@ const app = createServer(async (req, res) => {
 
   try {
     if (method === 'GET' && url.pathname === '/api/health') {
+      let mongoHealthy = false;
       if (isMongoConnected && db) {
         try {
           await db.command({ ping: 1 });
-        } catch {}
+          mongoHealthy = true;
+        } catch {
+          mongoHealthy = false;
+        }
       }
       return send(res, 200, {
         ok: true,
-        database: isMongoConnected ? 'mongodb-atlas' : 'local-persistent-fallback',
-        mongoConnected: isMongoConnected,
+        database: mongoHealthy ? 'mongodb-atlas' : 'local-persistent-fallback',
+        mongoConnected: mongoHealthy,
       });
     }
 
@@ -648,7 +652,7 @@ const app = createServer(async (req, res) => {
       const relativePath = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
       const filePath = resolve(DIST_DIR, relativePath);
 
-      if (filePath.startsWith(DIST_DIR) && existsSync(filePath) && statSync(filePath).isFile()) {
+      if ((filePath === DIST_DIR || filePath.startsWith(DIST_DIR + sep)) && existsSync(filePath) && statSync(filePath).isFile()) {
         const isAsset = relativePath.startsWith('assets/');
         return serveStaticFile(res, filePath, isAsset);
       }
@@ -674,7 +678,7 @@ app.listen(PORT, HOST, () => {
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, async () => {
     app.close();
-    await mongo.close();
+    await mongo?.close();
     process.exit(0);
   });
 }
