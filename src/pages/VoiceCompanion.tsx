@@ -117,7 +117,7 @@ export const VoiceCompanion: React.FC = () => {
       setTimeout(() => {
         handlePlayAiVoice(result.spokenReflection);
       }, 500);
-    } catch (err: any) {
+    } catch (err) {
       addToast(err instanceof Error ? err.message : 'Could not complete voice emotion analysis.', 'error');
     } finally {
       setIsAnalyzing(false);

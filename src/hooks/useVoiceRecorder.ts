@@ -278,7 +278,7 @@ export function useVoiceRecorder() {
       }
 
       setState(prev => ({ ...prev, hasPermission: true }));
-    } catch (err: any) {
+    } catch (err) {
       console.error('Microphone recording error:', err);
       let message = 'Could not access microphone.';
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {

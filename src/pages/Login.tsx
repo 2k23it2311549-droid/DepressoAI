@@ -58,7 +58,7 @@ export const Login: React.FC = () => {
         );
       }
       navigate('/dashboard');
-    } catch (err: any) {
+    } catch (err) {
       const msg = err instanceof Error ? err.message : 'Authentication failed.';
       if (msg.includes('API is unavailable') || msg.includes('Failed to fetch')) {
         setIsApiOffline(true);

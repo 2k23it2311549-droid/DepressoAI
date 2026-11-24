@@ -142,7 +142,7 @@ export async function authenticate(email: string, password: string, mode: 'login
       try { window.dispatchEvent(new CustomEvent('depressoai_mood_updated')); } catch {}
     }
     return res;
-  } catch (error: any) {
+  } catch (error) {
     const msg = error instanceof Error ? error.message : '';
     // If it's a specific validation or auth error from the backend, rethrow it for user feedback
     if (

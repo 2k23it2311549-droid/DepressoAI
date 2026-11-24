@@ -41,7 +41,7 @@ export const TextAnalysis: React.FC = () => {
       setResult(res);
       setSavedToHistory(false);
       addToast('Text emotion reflection processed!', 'success');
-    } catch (err: any) {
+    } catch (err) {
       addToast(err.message || 'Error processing text.', 'error');
     } finally {
       setIsAnalyzing(false);
