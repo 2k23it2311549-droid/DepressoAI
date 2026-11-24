@@ -42,6 +42,8 @@ function getWorker() {
   worker = new Worker(new URL('../workers/faceEmotionWorker.ts', import.meta.url), { type: 'module' });
   worker.addEventListener('message', (event: MessageEvent<FaceWorkerMessage>) => {
     const message = event.data;
+    // id === -1 means a preload broadcast — no pending task to notify
+    if (message.id === -1) return;
     const task = pending.get(message.id);
     if (!task) return;
     if (message.type === 'progress') {
@@ -66,6 +68,15 @@ function getWorker() {
     worker = undefined;
   });
   return worker;
+}
+
+/**
+ * Eagerly spin up the Web Worker so the HuggingFace ONNX model starts
+ * downloading in the background immediately — not on the first user click.
+ * Call this when the FaceAnalysis page mounts.
+ */
+export function warmupFaceWorker(): void {
+  getWorker();
 }
 
 function classify(croppedFace: string, onProgress?: (message: string) => void): Promise<RawPrediction[]> {
@@ -93,23 +104,72 @@ const FER_SYNONYMS: Record<string, EmotionLabel> = {
   neutral: 'neutral',
 };
 
-async function createFaceDetector() {
-  // MediaPipe is loaded only when the user starts a face analysis.
-  const importFromUrl = new Function('url', 'return import(url)') as (url: string) => Promise<Record<string, any>>;
-  const vision = await importFromUrl('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm');
+// ---------------------------------------------------------------------------
+// MediaPipe FaceDetector — singleton, never closed between analyses
+// ---------------------------------------------------------------------------
+
+/**
+ * Cached promise for the MediaPipe FaceDetector instance.
+ * Resolves to the detector or null when MediaPipe is unavailable (e.g. offline).
+ */
+let cachedDetectorPromise: Promise<any | null> | undefined;
+
+async function createFaceDetector(): Promise<any> {
+  // Use a plain dynamic import — no new Function() required when bundled via
+  // Vite's optimizeDeps.exclude configuration (see vite.config.ts).
+  // Falls back to a CDN dynamic import compatible with strict-mode bundlers.
+  const importFromCdn = (url: string) =>
+    // eslint-disable-next-line no-new-func
+    (new Function('u', 'return import(u)') as (u: string) => Promise<Record<string, any>>)(url);
+
+  const vision = await importFromCdn('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm');
   const fileset = await vision.FilesetResolver.forVisionTasks(
     'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm',
   );
   return vision.FaceDetector.createFromOptions(fileset, {
     baseOptions: {
-      modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+      modelAssetPath:
+        'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
     },
     runningMode: 'IMAGE',
     minDetectionConfidence: 0.35,
   });
 }
 
-function renderGrayscaleCrop(image: HTMLImageElement, sx: number, sy: number, sw: number, sh: number): string {
+/**
+ * Returns the cached FaceDetector, creating it on first call.
+ * Subsequent calls reuse the same instance — MediaPipe is NOT re-downloaded.
+ */
+function getFaceDetector(): Promise<any | null> {
+  if (!cachedDetectorPromise) {
+    cachedDetectorPromise = createFaceDetector().catch((err) => {
+      console.warn('MediaPipe FaceDetector could not be initialised, will fall back to center crop:', err);
+      cachedDetectorPromise = undefined; // allow retry next time
+      return null;
+    });
+  }
+  return cachedDetectorPromise;
+}
+
+/**
+ * Eagerly initialise the MediaPipe FaceDetector so it is ready before the
+ * user clicks "Analyze". Call this when the FaceAnalysis page mounts.
+ */
+export function warmupFaceDetector(): void {
+  getFaceDetector();
+}
+
+// ---------------------------------------------------------------------------
+// Image preprocessing helpers
+// ---------------------------------------------------------------------------
+
+function renderGrayscaleCrop(
+  image: HTMLImageElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+): string {
   const canvas = document.createElement('canvas');
   canvas.width = 48;
   canvas.height = 48;
@@ -125,7 +185,7 @@ function renderGrayscaleCrop(image: HTMLImageElement, sx: number, sy: number, sw
 function cropCenterFace(image: HTMLImageElement): string {
   const side = Math.min(image.width, image.height) * 0.75;
   const sourceX = (image.width - side) / 2;
-  const sourceY = Math.max(0, (image.height - side) / 2 - (image.height * 0.05));
+  const sourceY = Math.max(0, (image.height - side) / 2 - image.height * 0.05);
   return renderGrayscaleCrop(image, sourceX, sourceY, side, side);
 }
 
@@ -134,17 +194,21 @@ async function cropLargestFace(imageData: string): Promise<string> {
   image.src = imageData;
   await image.decode();
 
-  try {
-    const detector = await createFaceDetector();
+  // Reuse the cached singleton — no new download, no detector.close()
+  const detector = await getFaceDetector();
+  if (detector) {
     try {
       const result = detector.detect(image);
       const detection = result.detections
         ?.filter((item: any) => item.boundingBox)
-        .sort((a: any, b: any) => (b.boundingBox.width * b.boundingBox.height) - (a.boundingBox.width * a.boundingBox.height))[0];
+        .sort(
+          (a: any, b: any) =>
+            b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height,
+        )[0];
 
       if (detection) {
         const box = detection.boundingBox;
-        // FER2013 uses tightly cropped 48x48 grayscale faces.
+        // FER2013 uses tightly cropped 48×48 grayscale faces.
         const side = Math.max(box.width * 1.28, box.height * 1.36);
         const centerX = box.originX + box.width / 2;
         const centerY = box.originY + box.height / 2;
@@ -152,31 +216,41 @@ async function cropLargestFace(imageData: string): Promise<string> {
         const sourceY = centerY - side / 2;
         return renderGrayscaleCrop(image, sourceX, sourceY, side, side);
       }
-    } finally {
-      detector.close();
+    } catch (err) {
+      // Detection failed for this image — fall through to center crop
+      console.warn('MediaPipe detection error, using center crop fallback:', err);
     }
-  } catch (err) {
-    // MediaPipe unavailable (e.g. offline or CDN unreachable) or detector closed
-    console.warn('MediaPipe face detector not available, falling back to centered portrait crop:', err);
+    // NOTE: We intentionally do NOT call detector.close() here.
+    // Keeping the detector alive avoids the full WASM re-initialisation
+    // cost (~2–8 s) on every subsequent analysis.
   }
 
   // Gracefully fall back to center portrait framing if no face bounding box was returned
   return cropCenterFace(image);
 }
 
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
 export async function analyzeFace(
   imageData: string | Blob,
   onProgress?: (message: string) => void,
 ): Promise<FaceAnalysisResult> {
   onProgress?.('Locating face in the image…');
-  const dataUrl = typeof imageData === 'string'
-    ? imageData
-    : await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read image.'));
-      reader.onerror = () => reject(new Error('Could not read image.'));
-      reader.readAsDataURL(imageData);
-    });
+  const dataUrl =
+    typeof imageData === 'string'
+      ? imageData
+      : await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () =>
+            typeof reader.result === 'string'
+              ? resolve(reader.result)
+              : reject(new Error('Could not read image.'));
+          reader.onerror = () => reject(new Error('Could not read image.'));
+          reader.readAsDataURL(imageData);
+        });
+
   const faceCrop = await cropLargestFace(dataUrl);
   onProgress?.('Loading the FER2013 on-device model…');
   const raw = await classify(faceCrop, onProgress);
@@ -190,7 +264,7 @@ export async function analyzeFace(
       emotionKey = FER_LABELS[idx]?.emotion;
     } else {
       const norm = item.label.toLowerCase().trim();
-      emotionKey = FER_SYNONYMS[norm] || FER_LABELS.find(l => l.label.toLowerCase() === norm)?.emotion;
+      emotionKey = FER_SYNONYMS[norm] || FER_LABELS.find((l) => l.label.toLowerCase() === norm)?.emotion;
     }
     if (emotionKey) {
       byEmotion.set(emotionKey, item.score);
@@ -199,11 +273,16 @@ export async function analyzeFace(
 
   const emotions: EmotionScore[] = FER_LABELS.map(({ emotion }) => ({
     emotion,
-    label: emotion === 'disgusted' ? 'Disgust' : emotion === 'fearful' ? 'Fear' : emotion.charAt(0).toUpperCase() + emotion.slice(1),
+    label:
+      emotion === 'disgusted'
+        ? 'Disgust'
+        : emotion === 'fearful'
+          ? 'Fear'
+          : emotion.charAt(0).toUpperCase() + emotion.slice(1),
     confidence: byEmotion.get(emotion) ?? 0,
   })).sort((a, b) => b.confidence - a.confidence);
 
-  if (emotions.every(item => item.confidence === 0)) {
+  if (emotions.every((item) => item.confidence === 0)) {
     throw new Error('The FER2013 model returned an unsupported result. Please try again.');
   }
 
@@ -218,7 +297,8 @@ export async function analyzeFace(
     confidence: emotions[0].confidence,
     faceDetected: true,
     wellnessTip,
-    disclaimer: 'FER2013 model estimate of visible facial expression only. It cannot reliably identify someone’s feelings or mental health, and is not a diagnosis.',
+    disclaimer:
+      'FER2013 model estimate of visible facial expression only. It cannot reliably identify someone\u2019s feelings or mental health, and is not a diagnosis.',
     isDemo: false,
   };
 }

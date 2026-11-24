@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { AppLayout } from './layouts/AppLayout';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
@@ -16,86 +17,92 @@ const Login = lazy(() => import('./pages/Login').then(module => ({ default: modu
 
 export function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <Suspense fallback={<div className="min-h-screen app-shell grid place-items-center" role="status"><div className="animate-pulse text-sm font-medium">Loading page…</div></div>}>
-        <Routes>
-          {/* Public Landing & Auth Pages */}
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<Login />} />
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <Suspense fallback={<div className="min-h-screen app-shell grid place-items-center" role="status"><div className="animate-pulse text-sm font-medium">Loading page…</div></div>}>
+          <Routes>
+            {/* Public Landing & Auth Pages */}
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<Login />} />
 
-          {/* Application Layout Routes */}
-          <Route
-            path="/dashboard"
-            element={
-              <AppLayout>
-                <Dashboard />
-              </AppLayout>
-            }
-          />
-          <Route
-            path="/voice-companion"
-            element={
-              <AppLayout>
-                <VoiceCompanion />
-              </AppLayout>
-            }
-          />
-          <Route
-            path="/face-analysis"
-            element={
-              <AppLayout>
-                <FaceAnalysis />
-              </AppLayout>
-            }
-          />
-          <Route
-            path="/check-in"
-            element={
-              <AppLayout>
-                <CheckIn />
-              </AppLayout>
-            }
-          />
-          <Route
-            path="/text-analysis"
-            element={
-              <AppLayout>
-                <TextAnalysis />
-              </AppLayout>
-            }
-          />
-          <Route
-            path="/wellness"
-            element={
-              <AppLayout>
-                <Wellness />
-              </AppLayout>
-            }
-          />
-          <Route
-            path="/mood-history"
-            element={
-              <AppLayout>
-                <MoodHistory />
-              </AppLayout>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <AppLayout>
-                <Settings />
-              </AppLayout>
-            }
-          />
+            {/* Application Layout Routes */}
+            <Route
+              path="/dashboard"
+              element={
+                <AppLayout>
+                  <Dashboard />
+                </AppLayout>
+              }
+            />
+            <Route
+              path="/voice-companion"
+              element={
+                <AppLayout>
+                  <VoiceCompanion />
+                </AppLayout>
+              }
+            />
+            <Route
+              path="/face-analysis"
+              element={
+                <AppLayout>
+                  <ErrorBoundary>
+                    <FaceAnalysis />
+                  </ErrorBoundary>
+                </AppLayout>
+              }
+            />
+            <Route
+              path="/check-in"
+              element={
+                <AppLayout>
+                  <CheckIn />
+                </AppLayout>
+              }
+            />
+            <Route
+              path="/text-analysis"
+              element={
+                <AppLayout>
+                  <ErrorBoundary>
+                    <TextAnalysis />
+                  </ErrorBoundary>
+                </AppLayout>
+              }
+            />
+            <Route
+              path="/wellness"
+              element={
+                <AppLayout>
+                  <Wellness />
+                </AppLayout>
+              }
+            />
+            <Route
+              path="/mood-history"
+              element={
+                <AppLayout>
+                  <MoodHistory />
+                </AppLayout>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <AppLayout>
+                  <Settings />
+                </AppLayout>
+              }
+            />
 
-          {/* Fallback route */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        </Suspense>
-      </BrowserRouter>
-    </AppProvider>
+            {/* Fallback route */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }
 

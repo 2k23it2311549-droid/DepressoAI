@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Camera,
   RefreshCw,
@@ -14,7 +14,7 @@ import { ImageUploader } from '../components/ImageUploader';
 import { AnalysisResultCard } from '../components/AnalysisResultCard';
 import { LoadingAnimation } from '../components/LoadingAnimation';
 import { PrivacyNotice } from '../components/PrivacyNotice';
-import { analyzeFace } from '../services/emotionAnalysisService';
+import { analyzeFace, warmupFaceDetector, warmupFaceWorker } from '../services/emotionAnalysisService';
 import { SAMPLE_FACE_DATA_URL } from '../data/sampleFace';
 import type { FaceAnalysisResult } from '../types';
 
@@ -22,6 +22,14 @@ export const FaceAnalysis: React.FC = () => {
   const { addToast } = useApp();
   const { addEntry } = useMoodHistory();
   const { state: camState, videoRef, startCamera, stopCamera, captureImage } = useCamera();
+
+  // Eagerly warm up MediaPipe and the HuggingFace ONNX worker as soon as
+  // this page mounts — the models download in the background while the user
+  // reads the UI, so they're ready (or nearly so) by the time they click.
+  useEffect(() => {
+    warmupFaceDetector();
+    warmupFaceWorker();
+  }, []);
 
   const [activeTab, setActiveTab] = useState<'camera' | 'upload'>('camera');
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
@@ -67,7 +75,7 @@ export const FaceAnalysis: React.FC = () => {
       setAnalysisResult(result);
       setSavedToHistory(false);
       addToast('Facial expression reflection ready!', 'success');
-    } catch (err: any) {
+    } catch (err) {
       addToast(err instanceof Error ? err.message : 'Expression analysis could not be completed.', 'error');
     } finally {
       setIsAnalyzing(false);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MessageSquare,
   Save,
@@ -15,12 +15,18 @@ import { LoadingAnimation } from '../components/LoadingAnimation';
 import { PrivacyNotice } from '../components/PrivacyNotice';
 import { useApp } from '../context/useApp';
 import { useMoodHistory } from '../hooks/useMoodHistory';
-import { analyzeText } from '../services/textAnalysisService';
+import { analyzeText, warmupTextWorker } from '../services/textAnalysisService';
 import type { TextAnalysisResult } from '../types';
 
 export const TextAnalysis: React.FC = () => {
   const { addToast } = useApp();
   const { addEntry } = useMoodHistory();
+
+  // Eagerly warm up the text emotion ONNX worker when this page mounts so the
+  // model starts downloading in the background before the user clicks Analyze.
+  useEffect(() => {
+    warmupTextWorker();
+  }, []);
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<TextAnalysisResult | null>(null);

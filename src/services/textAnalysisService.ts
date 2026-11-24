@@ -70,6 +70,8 @@ function getWorker() {
   worker = new Worker(new URL('../workers/emotionWorker.ts', import.meta.url), { type: 'module' });
   worker.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
     const message = event.data;
+    // id === -1 means a preload broadcast — no pending task to notify
+    if (message.id === -1) return;
     const task = pending.get(message.id);
     if (!task) return;
     if (message.type === 'progress' || message.type === 'status') {
@@ -88,6 +90,15 @@ function getWorker() {
     worker = undefined;
   });
   return worker;
+}
+
+/**
+ * Eagerly spin up the text emotion Web Worker so the HuggingFace ONNX model
+ * starts downloading in the background immediately when the TextAnalysis page
+ * mounts — not on the user's first analysis click.
+ */
+export function warmupTextWorker(): void {
+  getWorker();
 }
 
 function classify(text: string, onProgress?: (message: string) => void): Promise<Prediction[]> {
