@@ -1,4 +1,4 @@
-name: Deploy EmotionVision AI to GitHub Pages
+name: Build, Test & Deploy DepressoAI to GitHub Pages
 
 on:
   push:
@@ -46,6 +46,7 @@ jobs:
           path: './dist'
 
   deploy:
+    if: github.event.repository.private == false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

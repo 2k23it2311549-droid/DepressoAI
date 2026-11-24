@@ -10,14 +10,17 @@ interface CameraState {
 }
 
 export function useCamera() {
-  const [state, setState] = useState<CameraState>({
+  const [state, setState] = useState<CameraState>(() => ({
     isActive: false,
     isLoading: false,
     error: null,
     hasPermission: null,
-    permissionStatusName: 'prompt',
+    permissionStatusName:
+      typeof navigator !== 'undefined' && typeof navigator.permissions?.query === 'function'
+        ? 'prompt'
+        : 'unsupported',
     deviceCount: null,
-  });
+  }));
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const requestVersionRef = useRef(0);
@@ -68,8 +71,6 @@ export function useCamera() {
         .catch(() => {
           setState(prev => ({ ...prev, permissionStatusName: 'unsupported' }));
         });
-    } else {
-      setState(prev => ({ ...prev, permissionStatusName: 'unsupported' }));
     }
 
     return () => {
