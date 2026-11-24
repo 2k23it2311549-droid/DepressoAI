@@ -23,6 +23,13 @@ export function AnalysisResultCard({ result, type }: AnalysisResultCardProps) {
         <p className="text-xs text-amber-300">{result.disclaimer}</p>
       </div>
 
+      {isFace && 'faceDetected' in result && !result.faceDetected && (
+        <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-slate-300">
+          <AlertCircle className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+          <span>Face detector was unavailable offline — estimated using centered portrait framing.</span>
+        </div>
+      )}
+
       {/* Dominant emotion */}
       <div className="flex items-center gap-4">
         <EmotionCard emotion={result.dominantEmotion} confidence={result.emotions[0]?.confidence} size="lg" />

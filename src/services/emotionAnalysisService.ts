@@ -189,46 +189,88 @@ function cropCenterFace(image: HTMLImageElement): string {
   return renderGrayscaleCrop(image, sourceX, sourceY, side, side);
 }
 
+/**
+ * Check whether an RGBA pixel buffer is effectively black or a uniform blank frame.
+ * Used to reject covered webcams or blank images before running emotion inference.
+ */
+export function isFrameTooDarkOrBlank(pixels: Uint8ClampedArray): boolean {
+  const count = pixels.length / 4;
+  if (count === 0) return true;
+  let sum = 0;
+  let sumSq = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+    sum += lum;
+    sumSq += lum * lum;
+  }
+  const mean = sum / count;
+  const variance = Math.max(0, sumSq / count - mean * mean);
+  const stdDev = Math.sqrt(variance);
+  return mean < 12 || stdDev < 4;
+}
+
+function assertUsableFrame(image: HTMLImageElement): void {
+  const probe = document.createElement('canvas');
+  probe.width = 64;
+  probe.height = 64;
+  const ctx = probe.getContext('2d');
+  if (!ctx) return;
+  ctx.drawImage(image, 0, 0, probe.width, probe.height);
+  const { data } = ctx.getImageData(0, 0, probe.width, probe.height);
+  if (isFrameTooDarkOrBlank(data)) {
+    throw new Error('The image is too dark or blank. Please uncover your camera or improve lighting and try again.');
+  }
+}
+
 async function cropLargestFace(imageData: string): Promise<{ croppedFace: string; faceDetected: boolean }> {
   const image = new Image();
   image.src = imageData;
   await image.decode();
 
+  assertUsableFrame(image);
+
   // Reuse the cached singleton — no new download, no detector.close()
   const detector = await getFaceDetector();
   if (detector) {
+    let detections: any[] | undefined;
     try {
       const result = detector.detect(image);
-      const detection = result.detections
-        ?.filter((item: any) => item.boundingBox)
+      detections = result.detections;
+    } catch (err) {
+      // Detection threw an error — fall through to center crop
+      console.warn('MediaPipe detection error, using center crop fallback:', err);
+    }
+
+    if (Array.isArray(detections)) {
+      const detection = detections
+        .filter((item: any) => item.boundingBox)
         .sort(
           (a: any, b: any) =>
             b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height,
         )[0];
 
-      if (detection) {
-        const box = detection.boundingBox;
-        // FER2013 uses tightly cropped 48×48 grayscale faces.
-        const side = Math.max(box.width * 1.28, box.height * 1.36);
-        const centerX = box.originX + box.width / 2;
-        const centerY = box.originY + box.height / 2;
-        const sourceX = centerX - side / 2;
-        const sourceY = centerY - side / 2;
-        return {
-          croppedFace: renderGrayscaleCrop(image, sourceX, sourceY, side, side),
-          faceDetected: true,
-        };
+      if (!detection) {
+        throw new Error('No face detected in the image. Please center your face in good lighting and try again.');
       }
-    } catch (err) {
-      // Detection failed for this image — fall through to center crop
-      console.warn('MediaPipe detection error, using center crop fallback:', err);
+
+      const box = detection.boundingBox;
+      // FER2013 uses tightly cropped 48×48 grayscale faces.
+      const side = Math.max(box.width * 1.28, box.height * 1.36);
+      const centerX = box.originX + box.width / 2;
+      const centerY = box.originY + box.height / 2;
+      const sourceX = centerX - side / 2;
+      const sourceY = centerY - side / 2;
+      return {
+        croppedFace: renderGrayscaleCrop(image, sourceX, sourceY, side, side),
+        faceDetected: true,
+      };
     }
     // NOTE: We intentionally do NOT call detector.close() here.
     // Keeping the detector alive avoids the full WASM re-initialisation
     // cost (~2–8 s) on every subsequent analysis.
   }
 
-  // Gracefully fall back to center portrait framing if no face bounding box was returned
+  // Only fall back to center portrait framing if MediaPipe itself was unavailable (e.g., offline)
   return { croppedFace: cropCenterFace(image), faceDetected: false };
 }
 
