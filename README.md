@@ -56,6 +56,8 @@ Open `http://localhost:5173` in your browser.
 | `npm run preview` | Previews the production build locally |
 | `npm run eval:fer2013` | Evaluates the FER2013 ONNX model against a prepared test split |
 
+The GitHub Actions workflow always runs lint, tests, and build on `main`. Vercel handles the active deployment. GitHub Pages is an optional second host; to enable it, first set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**, then add the repository Actions variable `ENABLE_GITHUB_PAGES=true`.
+
 ---
 
 ## Local Demo Mode
