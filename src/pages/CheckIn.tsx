@@ -236,10 +236,10 @@ export function CheckIn() {
           </div>
           {authLoading ? (
             <p className="text-sm text-slate-400">Checking your account…</p>
-          ) : user && user.email ? (
+          ) : user && (user.email || user.phone) ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 p-4">
               <p className="text-sm text-slate-300">
-                Signed in as <strong>{user.email}</strong> {user.isDemo && <span className="text-xs text-teal-400 font-mono">(Local Session)</span>}
+                Signed in as <strong>{user.email || user.phone}</strong> {user.isDemo && <span className="text-xs text-teal-400 font-mono">(Local Session)</span>}
               </p>
               <button onClick={async () => { await signOut(); setUser(null); setHistory([]); setSaved(false); }} className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white cursor-pointer">
                 <LogOut className="h-4 w-4" /> Sign out
@@ -262,7 +262,7 @@ export function CheckIn() {
                 <input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
               </label>
               <label className="block text-xs text-slate-300">Password
-                <input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} required minLength={authMode === 'register' ? 4 : 1} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                <input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} required minLength={authMode === 'register' ? 8 : 1} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
               </label>
               <div className="flex flex-wrap items-center gap-3">
                 <button type="submit" disabled={busy} className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50">{busy ? 'Please wait…' : authMode === 'register' ? 'Create account' : 'Sign in'}</button>

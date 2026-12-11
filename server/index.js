@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createHmac, randomBytes, scrypt as scryptCallback, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt as scryptCallback, scryptSync, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -17,10 +17,95 @@ const PORT = Number(process.env.PORT ?? 8000);
 const MONGODB_URI = process.env.MONGODB_URI;
 const AUTH_SECRET = process.env.AUTH_SECRET;
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
+const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
+const TWILIO_VERIFY_SERVICE_SID = process.env.TWILIO_VERIFY_SERVICE_SID;
+const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const PASSWORD_RESET_FROM = process.env.PASSWORD_RESET_FROM;
+const APP_BASE_URL = process.env.APP_BASE_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:5173');
 const googleAuthClient = new OAuth2Client();
 const COOKIE_NAME = 'emotionvision_session';
 const SESSION_SECONDS = 60 * 60 * 24 * 7;
 const MAX_BODY_BYTES = 16 * 1024;
+const PHONE_PROOF_SECONDS = 10 * 60;
+const PASSWORD_RESET_SECONDS = 60 * 60;
+
+function normalizePhone(value) {
+  if (typeof value !== 'string') return '';
+  const phone = value.trim().replace(/[\s().-]/g, '');
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : '';
+}
+
+function normalizeEmail(value) {
+  if (typeof value !== 'string') return '';
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
+}
+
+function hasTwilioVerify() {
+  return Boolean(TWILIO_ACCOUNT_SID && TWILIO_AUTH_TOKEN && TWILIO_VERIFY_SERVICE_SID);
+}
+
+async function twilioVerifyRequest(path, values) {
+  if (!hasTwilioVerify()) {
+    throw Object.assign(new Error('Mobile verification is not configured. Add the Twilio Verify settings to the server.'), { status: 503 });
+  }
+  const authorization = Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString('base64');
+  let response;
+  try {
+    response = await fetch(`https://verify.twilio.com/v2/Services/${encodeURIComponent(TWILIO_VERIFY_SERVICE_SID)}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${authorization}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams(values),
+    });
+  } catch {
+    throw Object.assign(new Error('SMS verification is temporarily unavailable.'), { status: 503 });
+  }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 400 || response.status === 404) return { approved: false };
+    console.error('Twilio Verify request failed with status:', response.status);
+    throw Object.assign(new Error('SMS verification is temporarily unavailable.'), { status: 503 });
+  }
+  return { approved: body.status === 'approved', status: body.status };
+}
+
+async function sendPhoneVerification(phone) {
+  return twilioVerifyRequest('/Verifications', { To: phone, Channel: 'sms' });
+}
+
+async function checkPhoneVerification(phone, code) {
+  return twilioVerifyRequest('/VerificationCheck', { To: phone, Code: code });
+}
+
+async function sendPasswordResetEmail(email, token) {
+  if (!RESEND_API_KEY || !PASSWORD_RESET_FROM) {
+    throw Object.assign(new Error('Email password recovery is not configured. Add RESEND_API_KEY and PASSWORD_RESET_FROM to the server.'), { status: 503 });
+  }
+  const resetUrl = new URL(`/login?resetToken=${encodeURIComponent(token)}`, APP_BASE_URL).toString();
+  let response;
+  try {
+    response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: PASSWORD_RESET_FROM,
+        to: [email],
+        subject: 'Reset your DepressoAI password',
+        html: `<p>Use the link below to choose a new password. This link expires in one hour.</p><p><a href="${resetUrl}">Reset password</a></p><p>If you did not request this, you can ignore this message.</p>`,
+      }),
+    });
+  } catch {
+    throw Object.assign(new Error('Password reset email could not be sent. Please try again later.'), { status: 503 });
+  }
+  if (!response.ok) {
+    console.error('Password reset email provider returned status:', response.status);
+    throw Object.assign(new Error('Password reset email could not be sent. Please try again later.'), { status: 503 });
+  }
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -227,7 +312,17 @@ function setupFallbackDb() {
         return store.users.find((u) => u.googleSub === query.googleSub) || null;
       }
       if (query.email) {
-        return store.users.find((u) => u.email.toLowerCase() === query.email.toLowerCase()) || null;
+        return store.users.find((u) => typeof u.email === 'string' && u.email.toLowerCase() === query.email.toLowerCase()) || null;
+      }
+      if (query.phone) {
+        return store.users.find((u) => u.phone === query.phone) || null;
+      }
+      if (query.passwordResetTokenHash) {
+        const expiry = query.passwordResetExpiresAt?.$gt;
+        return store.users.find((u) =>
+          u.passwordResetTokenHash === query.passwordResetTokenHash &&
+          (!expiry || new Date(u.passwordResetExpiresAt).getTime() > expiry.getTime())
+        ) || null;
       }
       return null;
     },
@@ -237,16 +332,24 @@ function setupFallbackDb() {
         : query._id
         ? store.users.find((u) => u._id.toString() === query._id.toString())
         : query.email
-        ? store.users.find((u) => u.email.toLowerCase() === query.email.toLowerCase())
+        ? store.users.find((u) => typeof u.email === 'string' && u.email.toLowerCase() === query.email.toLowerCase())
+        : query.phone
+        ? store.users.find((u) => u.phone === query.phone)
         : null;
       if (!user) return { matchedCount: 0, modifiedCount: 0 };
+      if (query.passwordResetTokenHash && user.passwordResetTokenHash !== query.passwordResetTokenHash) {
+        return { matchedCount: 0, modifiedCount: 0 };
+      }
       Object.assign(user, update.$set ?? {});
+      for (const key of Object.keys(update.$unset ?? {})) delete user[key];
       persist();
       return { matchedCount: 1, modifiedCount: 1 };
     },
     async insertOne(doc) {
-      if (store.users.some((u) => u.email.toLowerCase() === doc.email.toLowerCase())) {
-        const err = new Error('An account with that email already exists.');
+      if ((doc.email && store.users.some((u) => u.email?.toLowerCase() === doc.email.toLowerCase())) ||
+          (doc.phone && store.users.some((u) => u.phone === doc.phone)) ||
+          (doc.googleSub && store.users.some((u) => u.googleSub === doc.googleSub))) {
+        const err = new Error('An account with that email or mobile number already exists.');
         err.code = 11000;
         throw err;
       }
@@ -255,6 +358,30 @@ function setupFallbackDb() {
       store.users.push(user);
       persist();
       return { insertedId: _id };
+    },
+  };
+
+  if (!Array.isArray(store.authChallenges)) store.authChallenges = [];
+  const authChallengesCollection = {
+    async createIndex() {},
+    async insertOne(doc) {
+      const _id = new ObjectId();
+      store.authChallenges.push({ ...doc, _id });
+      persist();
+      return { insertedId: _id };
+    },
+    async findOneAndDelete(query) {
+      const index = store.authChallenges.findIndex((challenge) =>
+        challenge.tokenHash === query.tokenHash &&
+        challenge.purpose === query.purpose &&
+        (!query.phone || challenge.phone === query.phone) &&
+        (!query.email || challenge.email === query.email) &&
+        new Date(challenge.expiresAt).getTime() > query.expiresAt.$gt.getTime()
+      );
+      if (index < 0) return null;
+      const [challenge] = store.authChallenges.splice(index, 1);
+      persist();
+      return challenge;
     },
   };
 
@@ -346,7 +473,7 @@ function setupFallbackDb() {
     },
   };
 
-  return { users: usersCollection, screenings: screeningsCollection, moodEntries: moodEntriesCollection };
+  return { users: usersCollection, screenings: screeningsCollection, moodEntries: moodEntriesCollection, authChallenges: authChallengesCollection };
 }
 
 let mongo = null;
@@ -354,6 +481,7 @@ let db = null;
 let users;
 let screenings;
 let moodEntries;
+let authChallenges;
 let isMongoConnected = false;
 
 try {
@@ -363,9 +491,18 @@ try {
   users = db.collection('users');
   screenings = db.collection('screenings');
   moodEntries = db.collection('mood_entries');
+  authChallenges = db.collection('auth_challenges');
+  const userIndexes = await users.listIndexes().toArray();
+  const emailIndex = userIndexes.find((index) => index.name === 'email_1');
+  if (emailIndex && !emailIndex.partialFilterExpression) {
+    await users.dropIndex('email_1');
+  }
   await Promise.all([
-    users.createIndex({ email: 1 }, { unique: true }),
+    users.createIndex({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
+    users.createIndex({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } }),
     users.createIndex({ googleSub: 1 }, { unique: true, sparse: true }),
+    authChallenges.createIndex({ tokenHash: 1 }, { unique: true }),
+    authChallenges.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     screenings.createIndex({ userId: 1, createdAt: -1 }),
     moodEntries.createIndex({ userId: 1, createdAt: -1 }),
   ]);
@@ -391,6 +528,7 @@ try {
   users = fallback.users;
   screenings = fallback.screenings;
   moodEntries = fallback.moodEntries;
+  authChallenges = fallback.authChallenges;
 }
 
 const authAttempts = new Map();
@@ -482,7 +620,7 @@ async function requireUser(req, res) {
     send(res, 401, { error: 'Please sign in to continue.' });
     return null;
   }
-  const user = await users.findOne({ _id: userId }, { projection: { email: 1, displayName: 1 } });
+  const user = await users.findOne({ _id: userId }, { projection: { email: 1, phone: 1, displayName: 1 } });
   if (!user) {
     send(res, 401, { error: 'Please sign in to continue.' });
     return null;
@@ -507,6 +645,31 @@ function allowAuthAttempt(req, res) {
 function isSameOriginRequest(req) {
   // The custom header cannot be sent by a cross-origin browser form or fetch without CORS.
   return req.headers['x-requested-with'] === 'emotionvision-app';
+}
+
+async function createAuthChallenge({ email, phone, purpose }, lifetimeSeconds) {
+  const token = randomBytes(32).toString('hex');
+  await authChallenges.insertOne({
+    tokenHash: createHash('sha256').update(token).digest('hex'),
+    ...(email ? { email } : {}),
+    ...(phone ? { phone } : {}),
+    purpose,
+    expiresAt: new Date(Date.now() + lifetimeSeconds * 1000),
+    createdAt: new Date(),
+  });
+  return token;
+}
+
+async function consumeAuthChallenge(token, purpose, identifier) {
+  if (typeof token !== 'string' || token.length < 32 || token.length > 256) return null;
+  const query = {
+    tokenHash: createHash('sha256').update(token).digest('hex'),
+    purpose,
+    expiresAt: { $gt: new Date() },
+  };
+  if (identifier?.startsWith('+')) query.phone = identifier;
+  else if (identifier) query.email = identifier;
+  return authChallenges.findOneAndDelete(query);
 }
 
 async function handleApiRequest(req, res) {
@@ -538,38 +701,91 @@ async function handleApiRequest(req, res) {
       return send(res, 200, { clientId: GOOGLE_CLIENT_ID });
     }
 
-    if (method === 'POST' && ['/api/auth/register', '/api/auth/login', '/api/auth/logout', '/api/auth/google'].includes(url.pathname) && !isSameOriginRequest(req)) {
+    const protectedAuthPosts = [
+      '/api/auth/register', '/api/auth/login', '/api/auth/logout', '/api/auth/google',
+      '/api/auth/phone/send-code', '/api/auth/phone/verify-code', '/api/auth/phone/verify-reset-code',
+      '/api/auth/password/forgot', '/api/auth/password/reset',
+    ];
+    if (method === 'POST' && protectedAuthPosts.includes(url.pathname) && !isSameOriginRequest(req)) {
       return send(res, 403, { error: 'Request could not be verified.' });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/auth/phone/send-code') {
+      if (!allowAuthAttempt(req, res)) return;
+      const { phone: rawPhone } = await readJson(req);
+      const phone = normalizePhone(rawPhone);
+      if (!phone) return send(res, 400, { error: 'Enter a mobile number with its country code, such as +14155552671.' });
+      if (await users.findOne({ phone })) return send(res, 409, { error: 'That mobile number already has an account. Sign in instead.' });
+      await sendPhoneVerification(phone);
+      return send(res, 200, { ok: true });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/auth/phone/verify-code') {
+      if (!allowAuthAttempt(req, res)) return;
+      const { phone: rawPhone, code } = await readJson(req);
+      const phone = normalizePhone(rawPhone);
+      if (!phone || typeof code !== 'string' || !/^\d{4,10}$/.test(code)) {
+        return send(res, 400, { error: 'Enter the mobile number and verification code.' });
+      }
+      const verification = await checkPhoneVerification(phone, code);
+      if (!verification.approved) return send(res, 400, { error: 'That code is invalid or expired. Request a new code and try again.' });
+      const verificationToken = await createAuthChallenge({ phone, purpose: 'phone-signup' }, PHONE_PROOF_SECONDS);
+      return send(res, 200, { verificationToken });
     }
 
     if (method === 'POST' && url.pathname === '/api/auth/register') {
       if (!allowAuthAttempt(req, res)) return;
-      const { email, password } = await readJson(req);
-      const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
-        return send(res, 400, { error: 'Enter a valid email address.' });
+      const { identifier, email: legacyEmail, password, verificationToken } = await readJson(req);
+      const submittedIdentifier = typeof identifier === 'string' ? identifier : legacyEmail;
+      const normalizedEmail = normalizeEmail(submittedIdentifier);
+      const normalizedPhone = normalizePhone(submittedIdentifier);
+      if (!normalizedEmail && !normalizedPhone) {
+        return send(res, 400, { error: 'Enter a valid email address or mobile number with its country code.' });
       }
-      if (typeof password !== 'string' || password.length < 4 || password.length > 128) {
-        return send(res, 400, { error: 'Use a password of at least 4 characters.' });
+      if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+        return send(res, 400, { error: 'Use a password with at least 8 characters.' });
+      }
+      if (normalizedPhone) {
+        if (await users.findOne({ phone: normalizedPhone })) {
+          return send(res, 409, { error: 'That mobile number already has an account. Sign in instead.' });
+        }
+        const proof = await consumeAuthChallenge(verificationToken, 'phone-signup', normalizedPhone);
+        if (!proof) return send(res, 400, { error: 'Verify this mobile number before creating your account.' });
       }
       const salt = randomBytes(16).toString('hex');
       const passwordHash = (await scrypt(password, salt, 64)).toString('hex');
       try {
-        const result = await users.insertOne({ email: normalizedEmail, passwordHash, salt, createdAt: new Date() });
-        const user = { id: result.insertedId.toString(), email: normalizedEmail };
+        const account = {
+          ...(normalizedEmail ? { email: normalizedEmail } : {}),
+          ...(normalizedPhone ? { phone: normalizedPhone, phoneVerifiedAt: new Date() } : {}),
+          passwordHash,
+          salt,
+          createdAt: new Date(),
+        };
+        const result = await users.insertOne(account);
+        const user = { id: result.insertedId.toString(), email: normalizedEmail, ...(normalizedPhone ? { phone: normalizedPhone } : {}) };
         return send(res, 201, { user }, { 'Set-Cookie': cookieHeader(signSession(user.id)) });
       } catch (error) {
-        if (error?.code === 11000) return send(res, 409, { error: 'An account with that email already exists.' });
+        if (error?.code === 11000) return send(res, 409, { error: 'An account with that email or mobile number already exists.' });
         throw error;
       }
     }
 
     if (method === 'POST' && url.pathname === '/api/auth/login') {
       if (!allowAuthAttempt(req, res)) return;
-      const { email, password } = await readJson(req);
-      const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-      const userDoc = await users.findOne({ email: normalizedEmail });
+      const { identifier, email: legacyEmail, password } = await readJson(req);
+      const submittedIdentifier = typeof identifier === 'string' ? identifier : legacyEmail;
+      const normalizedEmail = normalizeEmail(submittedIdentifier);
+      const normalizedPhone = normalizePhone(submittedIdentifier);
+      const userDoc = normalizedEmail
+        ? await users.findOne({ email: normalizedEmail })
+        : normalizedPhone
+        ? await users.findOne({ phone: normalizedPhone })
+        : null;
       if (!userDoc || typeof password !== 'string' || typeof userDoc.passwordHash !== 'string' || typeof userDoc.salt !== 'string') {
+        return send(res, 401, { error: 'Email or password is incorrect.' });
+      }
+      if (normalizedPhone && !userDoc.phoneVerifiedAt) {
         return send(res, 401, { error: 'Email or password is incorrect.' });
       }
       const candidate = (await scrypt(password, userDoc.salt, 64));
@@ -577,8 +793,69 @@ async function handleApiRequest(req, res) {
       if (candidate.length !== saved.length || !timingSafeEqual(candidate, saved)) {
         return send(res, 401, { error: 'Email or password is incorrect.' });
       }
-      const user = { id: userDoc._id.toString(), email: userDoc.email };
+      const user = { id: userDoc._id.toString(), email: userDoc.email ?? '', ...(userDoc.phone ? { phone: userDoc.phone } : {}), ...(userDoc.displayName ? { displayName: userDoc.displayName } : {}) };
       return send(res, 200, { user }, { 'Set-Cookie': cookieHeader(signSession(user.id)) });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/auth/phone/verify-reset-code') {
+      if (!allowAuthAttempt(req, res)) return;
+      const { phone: rawPhone, code } = await readJson(req);
+      const phone = normalizePhone(rawPhone);
+      if (!phone || typeof code !== 'string' || !/^\d{4,10}$/.test(code)) {
+        return send(res, 400, { error: 'Enter the mobile number and verification code.' });
+      }
+      const account = await users.findOne({ phone });
+      if (!account?.phoneVerifiedAt) return send(res, 400, { error: 'That code is invalid or expired. Request a new code and try again.' });
+      const verification = await checkPhoneVerification(phone, code);
+      if (!verification.approved) return send(res, 400, { error: 'That code is invalid or expired. Request a new code and try again.' });
+      const resetToken = await createAuthChallenge({ phone, purpose: 'password-reset' }, PASSWORD_RESET_SECONDS);
+      return send(res, 200, { resetToken });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/auth/password/forgot') {
+      if (!allowAuthAttempt(req, res)) return;
+      const { identifier } = await readJson(req);
+      const email = normalizeEmail(identifier);
+      const phone = normalizePhone(identifier);
+      if (!email && !phone) return send(res, 400, { error: 'Enter your account email or verified mobile number.' });
+      if (email && (!RESEND_API_KEY || !PASSWORD_RESET_FROM)) {
+        return send(res, 503, { error: 'Email password recovery is not configured on this deployment.' });
+      }
+      if (phone && !hasTwilioVerify()) {
+        return send(res, 503, { error: 'Mobile password recovery is not configured on this deployment.' });
+      }
+
+      if (email) {
+        const account = await users.findOne({ email });
+        if (account) {
+          const resetToken = await createAuthChallenge({ email, purpose: 'password-reset' }, PASSWORD_RESET_SECONDS);
+          await sendPasswordResetEmail(email, resetToken);
+        }
+      } else {
+        const account = await users.findOne({ phone });
+        if (account?.phoneVerifiedAt) await sendPhoneVerification(phone);
+      }
+      return send(res, 200, { ok: true, message: 'If an account exists, recovery instructions have been sent.' });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/auth/password/reset') {
+      if (!allowAuthAttempt(req, res)) return;
+      const { resetToken, newPassword } = await readJson(req);
+      if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+        return send(res, 400, { error: 'Use a password with at least 8 characters.' });
+      }
+      const challenge = await consumeAuthChallenge(resetToken, 'password-reset');
+      if (!challenge) return send(res, 400, { error: 'This reset link or code is invalid or expired. Request a new one.' });
+      const account = challenge.email
+        ? await users.findOne({ email: challenge.email })
+        : challenge.phone
+        ? await users.findOne({ phone: challenge.phone })
+        : null;
+      if (!account) return send(res, 400, { error: 'This reset link or code is invalid or expired. Request a new one.' });
+      const salt = randomBytes(16).toString('hex');
+      const passwordHash = (await scrypt(newPassword, salt, 64)).toString('hex');
+      await users.updateOne({ _id: account._id }, { $set: { passwordHash, salt, passwordUpdatedAt: new Date() } });
+      return send(res, 200, { ok: true });
     }
 
     if (method === 'POST' && url.pathname === '/api/auth/google') {
@@ -643,7 +920,7 @@ async function handleApiRequest(req, res) {
     if (method === 'GET' && url.pathname === '/api/auth/me') {
       const user = await requireUser(req, res);
       if (!user) return;
-      return send(res, 200, { user: { id: user._id.toString(), email: user.email, ...(user.displayName ? { displayName: user.displayName } : {}) } });
+      return send(res, 200, { user: { id: user._id.toString(), email: user.email ?? '', ...(user.phone ? { phone: user.phone } : {}), ...(user.displayName ? { displayName: user.displayName } : {}) } });
     }
 
     if (url.pathname === '/api/screenings') {

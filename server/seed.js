@@ -41,9 +41,17 @@ async function seed() {
   const screenings = db.collection('screenings');
   const moodEntries = db.collection('mood_entries');
 
+  // Migrate the old full unique email index before allowing phone-only accounts.
+  const userIndexes = await users.listIndexes().toArray();
+  const emailIndex = userIndexes.find((index) => index.name === 'email_1');
+  if (emailIndex && !emailIndex.partialFilterExpression) {
+    await users.dropIndex('email_1');
+  }
+
   // Ensure indexes
   await Promise.all([
-    users.createIndex({ email: 1 }, { unique: true }),
+    users.createIndex({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
+    users.createIndex({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } }),
     screenings.createIndex({ userId: 1, createdAt: -1 }),
     moodEntries.createIndex({ userId: 1, createdAt: -1 }),
   ]);
