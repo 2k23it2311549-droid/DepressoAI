@@ -8,6 +8,13 @@ export interface VoiceMetrics {
   vocalEnergy: 'Soft & Gentle' | 'Balanced & Steady' | 'Expressive & Energetic';
 }
 
+export interface VoiceRecordingResult {
+  transcript: string;
+  audioBlob: Blob;
+  audioUrl: string;
+  metrics: VoiceMetrics;
+}
+
 export interface VoiceRecorderState {
   isRecording: boolean;
   isPaused: boolean;
@@ -55,11 +62,22 @@ export function useVoiceRecorder() {
   const volumeSamplesRef = useRef<number[]>([]);
   const isRecordingRef = useRef<boolean>(false);
   const accumulatedTranscriptRef = useRef<string>('');
+  const latestTranscriptRef = useRef<string>('');
+  const recordingRequestRef = useRef(0);
+  const capturePromiseRef = useRef<Promise<VoiceRecordingResult | null> | null>(null);
+  const resolveCaptureRef = useRef<((capture: VoiceRecordingResult | null) => void) | null>(null);
+  const recognitionStopPromiseRef = useRef<Promise<void> | null>(null);
+  const resolveRecognitionStopRef = useRef<(() => void) | null>(null);
+  const recognitionStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      recordingRequestRef.current += 1;
       isRecordingRef.current = false;
+      resolveCaptureRef.current?.(null);
+      resolveRecognitionStopRef.current?.();
+      if (recognitionStopTimerRef.current) clearTimeout(recognitionStopTimerRef.current);
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
       if (mediaStreamRef.current) {
@@ -102,6 +120,7 @@ export function useVoiceRecorder() {
 
   // Start Voice Recording
   const startRecording = useCallback(async () => {
+    const requestId = ++recordingRequestRef.current;
     // Clear previous audio
     if (state.audioUrl) {
       URL.revokeObjectURL(state.audioUrl);
@@ -121,6 +140,10 @@ export function useVoiceRecorder() {
 
     isRecordingRef.current = true;
     accumulatedTranscriptRef.current = '';
+    latestTranscriptRef.current = '';
+    capturePromiseRef.current = null;
+    resolveCaptureRef.current = null;
+    recognitionStopPromiseRef.current = null;
     volumeSamplesRef.current = [];
     audioChunksRef.current = [];
 
@@ -136,6 +159,12 @@ export function useVoiceRecorder() {
           autoGainControl: true,
         },
       });
+
+      // The user may have stopped while the browser permission prompt was open.
+      if (requestId !== recordingRequestRef.current || !isRecordingRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
 
       mediaStreamRef.current = stream;
 
@@ -159,6 +188,9 @@ export function useVoiceRecorder() {
       }
 
       // MediaRecorder for capturing voice playback
+      if (typeof MediaRecorder === 'undefined') {
+        throw new Error('Audio recording is not supported in this browser. Try a browser with MediaRecorder support.');
+      }
       const mimeTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
       let selectedMime = '';
       for (const mime of mimeTypes) {
@@ -177,7 +209,10 @@ export function useVoiceRecorder() {
         }
       };
 
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
+        // SpeechRecognition can emit its final result after MediaRecorder stops.
+        // Wait briefly for its onend event so the finalized transcript is used.
+        await recognitionStopPromiseRef.current;
         const blobType = selectedMime || 'audio/webm';
         const blob = new Blob(audioChunksRef.current, { type: blobType });
         const url = URL.createObjectURL(blob);
@@ -188,31 +223,32 @@ export function useVoiceRecorder() {
         const avgVol = samples.length > 0 ? Math.round(samples.reduce((a, b) => a + b, 0) / samples.length) : 35;
         const energy: VoiceMetrics['vocalEnergy'] =
           avgVol > 55 ? 'Expressive & Energetic' : avgVol > 30 ? 'Balanced & Steady' : 'Soft & Gentle';
+        const transcript = latestTranscriptRef.current.trim();
+        const words = transcript ? transcript.split(/\s+/).length : 0;
+        const metrics: VoiceMetrics = {
+          durationSeconds: duration,
+          wordCount: words,
+          speechRateWpm: duration > 0 && words > 0 ? Math.round((words / duration) * 60) : 0,
+          averageVolume: avgVol,
+          vocalEnergy: energy,
+        };
+        const capture: VoiceRecordingResult = { transcript, audioBlob: blob, audioUrl: url, metrics };
 
-        setState(prev => {
-          const rawTranscript = prev.transcript.trim();
-          // Fallback transcript if speech recognition was unavailable, silenced, or unsupported
-          const effectiveTranscript = rawTranscript || `Voice check-in recorded (${duration}s) with a ${energy.toLowerCase()} acoustic tone.`;
-          const words = effectiveTranscript.split(/\s+/).length;
-          const wpm = duration > 0 ? Math.round((words / duration) * 60) : 120;
-
-          return {
-            ...prev,
-            isRecording: false,
-            isPaused: false,
-            audioBlob: blob,
-            audioUrl: url,
-            transcript: effectiveTranscript,
-            volumeLevel: 0,
-            metrics: {
-              durationSeconds: duration,
-              wordCount: words,
-              speechRateWpm: wpm || 120,
-              averageVolume: avgVol,
-              vocalEnergy: energy,
-            },
-          };
-        });
+        setState(prev => ({
+          ...prev,
+          isRecording: false,
+          isPaused: false,
+          isTranscribing: false,
+          audioBlob: blob,
+          audioUrl: url,
+          transcript,
+          volumeLevel: 0,
+          metrics,
+        }));
+        resolveCaptureRef.current?.(capture);
+        resolveCaptureRef.current = null;
+        capturePromiseRef.current = null;
+        recognitionStopPromiseRef.current = null;
       };
 
       recorder.start(250);
@@ -246,6 +282,7 @@ export function useVoiceRecorder() {
               }
             }
             const fullText = (accumulatedTranscriptRef.current + interim).trim();
+            latestTranscriptRef.current = fullText;
             setState(prev => ({ ...prev, transcript: fullText, isTranscribing: true }));
           };
 
@@ -267,6 +304,8 @@ export function useVoiceRecorder() {
               }
             } else {
               setState(prev => ({ ...prev, isTranscribing: false }));
+              resolveRecognitionStopRef.current?.();
+              resolveRecognitionStopRef.current = null;
             }
           };
 
@@ -280,8 +319,29 @@ export function useVoiceRecorder() {
       setState(prev => ({ ...prev, hasPermission: true }));
     } catch (err) {
       console.error('Microphone recording error:', err);
+      if (requestId !== recordingRequestRef.current) return;
+      mediaStreamRef.current?.getTracks().forEach(track => track.stop());
+      mediaStreamRef.current = null;
+      mediaRecorderRef.current = null;
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current);
+        timerIntervalRef.current = null;
+      }
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close().catch(() => {});
+      }
+      audioContextRef.current = null;
+      analyserRef.current = null;
+      setAnalyserNode(null);
+      isRecordingRef.current = false;
       const errName = err instanceof Error ? err.name : '';
-      let message = 'Could not access microphone.';
+      let message = err instanceof Error && err.message.includes('Audio recording is not supported')
+        ? err.message
+        : 'Could not access microphone.';
       if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         message = 'Microphone permission was denied. Please allow microphone access in your browser address bar.';
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
@@ -297,7 +357,23 @@ export function useVoiceRecorder() {
   }, [state.audioUrl, trackAudioVolume]);
 
   // Stop Recording
-  const stopRecording = useCallback(() => {
+  const stopRecording = useCallback((): Promise<VoiceRecordingResult | null> => {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder || recorder.state === 'inactive') {
+      if (isRecordingRef.current) {
+        recordingRequestRef.current += 1;
+        isRecordingRef.current = false;
+        setState(prev => ({ ...prev, isRecording: false, isTranscribing: false, volumeLevel: 0 }));
+      }
+      return capturePromiseRef.current ?? Promise.resolve(null);
+    }
+    if (capturePromiseRef.current) return capturePromiseRef.current;
+
+    const capturePromise = new Promise<VoiceRecordingResult | null>(resolve => {
+      resolveCaptureRef.current = resolve;
+    });
+    capturePromiseRef.current = capturePromise;
+    recordingRequestRef.current += 1;
     isRecordingRef.current = false;
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
@@ -309,13 +385,25 @@ export function useVoiceRecorder() {
     }
 
     if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch {}
+      const recognition = recognitionRef.current;
       recognitionRef.current = null;
+      recognitionStopPromiseRef.current = new Promise(resolve => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (recognitionStopTimerRef.current) clearTimeout(recognitionStopTimerRef.current);
+          recognitionStopTimerRef.current = null;
+          resolveRecognitionStopRef.current = null;
+          resolve();
+        };
+        resolveRecognitionStopRef.current = finish;
+        recognitionStopTimerRef.current = setTimeout(finish, 750);
+      });
+      try { recognition.stop(); } catch { resolveRecognitionStopRef.current?.(); }
     }
 
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
+    recorder.stop();
 
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach(track => track.stop());
@@ -328,10 +416,14 @@ export function useVoiceRecorder() {
       analyserRef.current = null;
       setAnalyserNode(null);
     }
+
+    return capturePromise;
   }, []);
 
   // Set transcript directly (e.g. for user editing or sample voice prompts)
   const setTranscript = useCallback((text: string) => {
+    latestTranscriptRef.current = text;
+    accumulatedTranscriptRef.current = text;
     setState(prev => ({
       ...prev,
       transcript: text,
@@ -346,12 +438,16 @@ export function useVoiceRecorder() {
   }, []);
 
   // Reset all recording states
-  const resetRecording = useCallback(() => {
+  const resetRecording = useCallback(async () => {
     isRecordingRef.current = false;
+    const completedRecording = await stopRecording();
     accumulatedTranscriptRef.current = '';
-    stopRecording();
+    latestTranscriptRef.current = '';
     if (state.audioUrl) {
       URL.revokeObjectURL(state.audioUrl);
+    }
+    if (completedRecording?.audioUrl && completedRecording.audioUrl !== state.audioUrl) {
+      URL.revokeObjectURL(completedRecording.audioUrl);
     }
     setState({
       isRecording: false,

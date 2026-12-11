@@ -58,19 +58,19 @@ export async function analyzeVoice(
   let cleanTranscript = stripNonSpeechTokens(transcript);
   const hasAcousticAudio = Boolean(audioBlob || (metrics && (metrics.durationSeconds > 0 || metrics.averageVolume > 0)));
 
-  if (cleanTranscript.length < 3 && !hasAcousticAudio) {
+  if (cleanTranscript.length < 5 && !hasAcousticAudio) {
     throw new Error('Please speak a few words or select a sample voice prompt to analyze.');
   }
 
   // Universal browser fallback: when Web Speech API produced no transcript
   // (e.g. Firefox, Safari, or offline), transcribe the recorded audio on-device
   // using quantized Whisper-tiny before running emotion classification.
-  if (cleanTranscript.length < 3 && audioBlob) {
+  if (cleanTranscript.length < 5 && audioBlob) {
     let whisperFailed = false;
     try {
       const whisperRaw = await transcribeAudioBlob(audioBlob, onProgress);
       const whisperText = stripNonSpeechTokens(whisperRaw);
-      if (whisperText.length >= 3) {
+      if (whisperText.length >= 5) {
         cleanTranscript = whisperText;
       }
     } catch (err) {
@@ -81,7 +81,7 @@ export async function analyzeVoice(
     // If Whisper ran on a real recording and found no spoken words (e.g. hand
     // clapping, tapping, silence, or background noise), reject instead of
     // guessing an emotion from raw volume.
-    if (!whisperFailed && cleanTranscript.length < 3) {
+    if (!whisperFailed && cleanTranscript.length < 5) {
       throw new Error(
         'No clear speech detected in the recording. Clapping, tapping, or background noise cannot be analyzed as voice emotion—please speak a few words clearly.',
       );
@@ -102,10 +102,12 @@ export async function analyzeVoice(
   let dominantEmotion: EmotionLabel;
   let emotions: EmotionScore[];
 
-  if (cleanTranscript.length >= 3) {
+  if (cleanTranscript.length >= 5) {
     onProgress?.('Evaluating vocal sentiment with on-device model…');
     // Leverage the on-device neural emotion worker
-    const textResult = await analyzeText(cleanTranscript, onProgress);
+    // The text model accepts at most 1,000 characters; preserve the full
+    // transcript in the result while classifying a bounded excerpt.
+    const textResult = await analyzeText(cleanTranscript.slice(0, 1000), onProgress);
     dominantEmotion = textResult.dominantEmotion;
     emotions = textResult.emotions;
   } else {
@@ -152,7 +154,7 @@ export async function analyzeVoice(
 
   const speechRateFormatted = `${wpm} WPM (${wpm < 110 ? 'Deliberate' : wpm > 150 ? 'Brisk' : 'Natural'})`;
 
-  const effectiveTranscript = cleanTranscript || `Voice check-in (${duration}s recording with ${acousticTone.toLowerCase()} cadence)`;
+  const effectiveTranscript = cleanTranscript;
 
   // Generate Empathetic AI Companion Reflection
   const reflectionGenerator = EMPATHETIC_SPOKEN_REFLECTIONS[dominantEmotion] || EMPATHETIC_SPOKEN_REFLECTIONS.neutral;

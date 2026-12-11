@@ -9,6 +9,8 @@ const MODEL_REVISION = 'f4407dc20b99ae081ab2e4f089595e70c1609f59';
 
 const MOCK_ANALYZE_TEXT_CODE = `
 const analyzeText = async (text, onProgress) => {
+  if (text.length > 1000) throw new Error('Please keep your reflection under 1,000 characters.');
+  globalThis.__lastAnalyzedText = text;
   return {
     id: 'mock-text-' + Date.now(),
     timestamp: new Date().toISOString(),
@@ -184,8 +186,18 @@ test('analyzeVoice successfully analyzes acoustic audio notes when transcript is
   assert.ok(acousticRes.confidence > 0.7);
   assert.equal(acousticRes.acousticTone, 'Dynamic & Urgent');
   assert.ok(acousticRes.spokenReflection.length > 20);
-  assert.ok(acousticRes.transcript.includes('Voice check-in'));
+  assert.equal(acousticRes.transcript, '');
   assert.equal(acousticRes.audioDurationSeconds, 8);
+});
+
+test('analyzeVoice keeps long transcripts intact while limiting model input', async () => {
+  globalThis.__mockDominantEmotion = 'sad';
+  const transcript = `I feel exhausted and low today. ${'I need rest and support. '.repeat(80)}`;
+  const result = await voiceService.analyzeVoice(transcript);
+
+  assert.equal(result.transcript, transcript.replace(/\s+/g, ' ').trim());
+  assert.equal(globalThis.__lastAnalyzedText.length, 1000);
+  delete globalThis.__lastAnalyzedText;
 });
 
 test('voice personas configuration has valid properties and playback rates', () => {
