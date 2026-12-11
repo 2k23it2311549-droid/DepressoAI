@@ -3,7 +3,7 @@
 
 A modern, responsive, privacy-first mental wellness web application built with **React 19**, **TypeScript**, **Vite 8**, **Tailwind CSS v4**, **Three.js**, **Recharts**, and **@huggingface/transformers (ONNX/WASM)**.
 
-DepressoAI combines **on-device facial expression reflection** (MediaPipe + FER2013 ONNX), **on-device text emotion analysis** (DistilRoBERTa ONNX), **on-device voice companion** (Web Audio prosody + Whisper-tiny ONNX speech transcription + empathetic TTS), a PHQ-4 self-report check-in, mood journaling, guided breathing, and optional MongoDB-backed score history. AI labels are estimates and do not assess or diagnose mental health.
+DepressoAI combines **on-device facial expression reflection** (MediaPipe + FER2013 ONNX), **on-device text emotion analysis** (DistilRoBERTa ONNX), **on-device voice companion** (Wav2Vec2 speech-emotion classification + Whisper-tiny transcription + transcript sentiment + empathetic TTS), a PHQ-4 self-report check-in, mood journaling, guided breathing, and optional MongoDB-backed score history. AI labels are estimates and do not assess or diagnose mental health.
 
 For complete project details and step-by-step setup, see the [Project Guide](PROJECT_GUIDE.md).
 
@@ -16,8 +16,8 @@ For complete project details and step-by-step setup, see the [Project Guide](PRO
   - `env.cacheDir = 'depressoai-models'` persists ONNX weights in the browser's Origin Private File System (OPFS) so repeat sessions skip model downloads.
   - MediaPipe `FaceDetector` is cached as a singleton (never closed between analyses), and Web Workers are warmed up eagerly on page mount.
   - Blank/too-dark frames and frames with no detected face are rejected before inference to prevent false predictions.
-- **Universal Voice Emotion AI**:
-  - Combines Web Audio API (`AnalyserNode`) volume/WPM metrics with Web Speech API transcription and an **on-device quantized Whisper-tiny (`onnx-community/whisper-tiny.en`)** fallback for browsers where `SpeechRecognition` is unavailable or produces no transcript (e.g., Firefox, Safari, offline).
+- **Voice Emotion Reflection**:
+  - Uses an **on-device quantized Wav2Vec2 speech-emotion classifier** on the recorded waveform, then combines it with transcript sentiment when speech text is available. Web Speech API provides a fast transcript; on-device quantized Whisper-tiny (`onnx-community/whisper-tiny.en`) is the fallback. Basic Web Audio volume and speech-rate metrics provide context, not the emotion prediction by themselves.
 - **Resilient Auth & Dual-Store Persistence**:
   - Zero-framework Node.js HTTP server (`server/index.js`) with `scrypt` password hashing, `HttpOnly; SameSite=Strict` HMAC-SHA256 cookies, CSRF header validation, per-IP rate limiting, and automatic local JSON fallback if MongoDB Atlas is unreachable.
 
@@ -124,7 +124,8 @@ DepressoAI/
 │   ├── workers/                # Dedicated Web Workers for ONNX/WASM inference
 │   │   ├── emotionWorker.ts        # DistilRoBERTa text emotion model
 │   │   ├── faceEmotionWorker.ts    # FER2013 facial expression model
-│   │   └── whisperWorker.ts        # Whisper-tiny speech-to-text fallback
+│   │   ├── whisperWorker.ts        # Whisper-tiny speech-to-text fallback
+│   │   └── voiceEmotionWorker.ts   # Wav2Vec2 voice-expression classifier
 │   ├── types/                  # TypeScript interfaces
 │   ├── utils/                  # Emotion formatting, emojis, and color tokens
 │   ├── App.tsx                 # Lazy-loaded routes + ErrorBoundary wrappers
@@ -147,7 +148,7 @@ DepressoAI/
 
 - **MongoDB:** Accounts, mood entries, and opt-in PHQ-4 score history are stored by the backend. The server stores scores and timestamps, not question-by-question answers or raw media.
 - **Text emotion reflection:** Runs quantized `onnx-community/emotion-english-distilroberta-base-ONNX` (`int8`) locally in `emotionWorker.ts`. Typed text is not sent to the API.
-- **Voice companion:** Captures microphone audio via `MediaRecorder` + Web Audio `AnalyserNode`, uses Web Speech API when available, and falls back to on-device `onnx-community/whisper-tiny.en` (`q8`) in `whisperWorker.ts` before running DistilRoBERTa emotion analysis (or acoustic prosody fallback if no speech is detected).
+- **Voice companion:** Captures microphone audio via `MediaRecorder`, resamples it to 16 kHz mono, and runs an on-device Wav2Vec2 speech-emotion classifier on the waveform. Web Speech API supplies transcript text when available; otherwise on-device `onnx-community/whisper-tiny.en` (`q8`) transcribes it in `whisperWorker.ts`. Transcript sentiment is combined as a secondary signal. The Wav2Vec2 model is loaded only when a recorded voice is analyzed and is cached for later use.
 - **Face expression reflection:** MediaPipe `FaceDetector` (`blaze_face_short_range`, singleton) detects and crops the largest face in the browser; dark/blank frames and frames with no detected face are rejected before inference. Quantized `onnx-community/face-emotion-detection-ONNX` (`uint8`) predicts seven visible-expression labels in `faceEmotionWorker.ts`. Photos are never sent to the server.
 - **Model evaluation:** For the publisher's original FER2013 CSV, run `npm run eval:fer2013 -- <path-to-fer2013.csv> --split PrivateTest --output reports/fer2013-private-test.json`. Or use the `Jeneral/fer-2013` test mirror: download `test.pt` from [the dataset repository](https://huggingface.co/datasets/Jeneral/fer-2013/tree/main), convert it with `python scripts/prepare-fer2013.py <test.pt> --output <test.jsonl>`, then run `npm run eval:fer2013 -- <test.jsonl> --output reports/fer2013-test.json`. Our 7,178-image run scored **68.97% accuracy** and **66.55% macro-F1**; see [the evaluation report](reports/fer2013-test-evaluation.json).
 - **Class-weighted fine-tuning:** `scripts/finetune-fer2013.py` trains a class-weighted head on `train.pt`; see [training metrics](reports/fer2013-weighted-head-larger-training.json) and [test comparison](reports/fer2013-weighted-head-larger-test-sample.json).
