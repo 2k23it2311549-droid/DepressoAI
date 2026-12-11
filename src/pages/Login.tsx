@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Brain,
@@ -11,7 +11,55 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
-import { authenticate } from '../services/api';
+import { authenticate, getGoogleClientId, signInWithGoogle } from '../services/api';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (options: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+          }) => void;
+          renderButton: (parent: HTMLElement, options: {
+            theme: 'outline';
+            size: 'large';
+            shape: 'rectangular';
+            text: 'continue_with';
+            width: number;
+          }) => void;
+        };
+      };
+    };
+  }
+}
+
+type GoogleCredentialHandler = (credential: string) => Promise<void>;
+let activeGoogleCredentialHandler: GoogleCredentialHandler | null = null;
+let configuredGoogleClientId: string | null = null;
+let googleScriptPromise: Promise<void> | null = null;
+
+function loadGoogleIdentityScript(): Promise<void> {
+  if (window.google?.accounts.id) return Promise.resolve();
+  if (googleScriptPromise) return googleScriptPromise;
+
+  googleScriptPromise = new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.id = 'google-identity-services';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      googleScriptPromise = null;
+      script.remove();
+      reject(new Error('Google sign-in could not load. Check your network connection and try again.'));
+    };
+    document.head.appendChild(script);
+  });
+  return googleScriptPromise;
+}
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -23,6 +71,78 @@ export const Login: React.FC = () => {
   const [isBusy, setIsBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isApiOffline, setIsApiOffline] = useState(false);
+  const [googleError, setGoogleError] = useState('');
+  const [isGoogleLoading, setIsGoogleLoading] = useState(true);
+  const [isGoogleBusy, setIsGoogleBusy] = useState(false);
+  const googleButtonRef = useRef<HTMLDivElement>(null);
+  const googleBusyRef = useRef(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const handleGoogleCredential: GoogleCredentialHandler = async (credential) => {
+      if (googleBusyRef.current) return;
+      googleBusyRef.current = true;
+      setIsGoogleBusy(true);
+      setGoogleError('');
+      try {
+        const result = await signInWithGoogle(credential);
+        const displayName = result.user.displayName || result.user.email.split('@')[0] || 'Wellness User';
+        updateProfileName(displayName);
+        addToast('Signed in with Google successfully.', 'success');
+        navigate('/dashboard');
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Google sign-in failed. Please try again.';
+        if (isMounted) setGoogleError(message);
+      } finally {
+        googleBusyRef.current = false;
+        if (isMounted) setIsGoogleBusy(false);
+      }
+    };
+
+    activeGoogleCredentialHandler = handleGoogleCredential;
+
+    const setupGoogleButton = async () => {
+      try {
+        const clientId = await getGoogleClientId();
+        await loadGoogleIdentityScript();
+        if (!isMounted) return;
+        if (!window.google?.accounts.id) throw new Error('Google sign-in service did not initialize. Please refresh and try again.');
+        if (!googleButtonRef.current) return;
+
+        if (configuredGoogleClientId !== clientId) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response) => {
+              if (response.credential) void activeGoogleCredentialHandler?.(response.credential);
+            },
+          });
+          configuredGoogleClientId = clientId;
+        }
+
+        googleButtonRef.current.replaceChildren();
+        window.google.accounts.id.renderButton(googleButtonRef.current, {
+          theme: 'outline',
+          size: 'large',
+          shape: 'rectangular',
+          text: 'continue_with',
+          width: Math.min(350, googleButtonRef.current.clientWidth),
+        });
+        setGoogleError('');
+        setIsGoogleLoading(false);
+      } catch (error) {
+        if (!isMounted) return;
+        setGoogleError(error instanceof Error ? error.message : 'Google sign-in is unavailable.');
+        setIsGoogleLoading(false);
+      }
+    };
+
+    void setupGoogleButton();
+    return () => {
+      isMounted = false;
+      if (activeGoogleCredentialHandler === handleGoogleCredential) activeGoogleCredentialHandler = null;
+    };
+  }, [addToast, navigate, updateProfileName]);
 
   // Quick preset accounts for evaluation
   const fillPresetAccount = (presetEmail: string, presetPass: string) => {
@@ -235,6 +355,25 @@ export const Login: React.FC = () => {
               )}
             </button>
           </form>
+
+          {/* Google Identity Services renders the official Google sign-in button here. */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 text-[10px] uppercase tracking-wider text-slate-500">
+              <span className="h-px flex-1 bg-slate-800" />
+              <span>or continue with</span>
+              <span className="h-px flex-1 bg-slate-800" />
+            </div>
+            <div
+              ref={googleButtonRef}
+              className={`min-h-10 flex justify-center ${isGoogleBusy ? 'pointer-events-none opacity-60' : ''}`}
+              aria-label="Continue with Google"
+            />
+            {(googleError || isGoogleLoading) && (
+              <p className={`text-center text-[11px] ${googleError ? 'text-amber-300' : 'text-slate-500'}`} role={googleError ? 'status' : undefined}>
+                {googleError || 'Loading Google sign-in…'}
+              </p>
+            )}
+          </div>
 
           {/* Quick Demo Credentials */}
           <div className="pt-2 border-t border-slate-800 space-y-2">

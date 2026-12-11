@@ -1,6 +1,7 @@
 export interface AppUser {
   id: string;
   email: string;
+  displayName?: string;
   isDemo?: boolean;
 }
 
@@ -48,7 +49,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   } catch {
     throw new Error('The API is unavailable. Start the backend and MongoDB, then try again.');
   }
-  const body = await response.json().catch(() => ({}));
+  const contentType = response.headers.get('content-type') ?? '';
+  const isJson = contentType.includes('application/json');
+  const body = isJson ? await response.json().catch(() => ({})) : {};
   if (!response.ok) {
     if (typeof body.error === 'string') {
       throw new Error(body.error);
@@ -57,6 +60,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       throw new Error('The API is unavailable. Start the backend and MongoDB, then try again.');
     }
     throw new Error('The request could not be completed.');
+  }
+  if (!isJson) {
+    throw new Error('The API returned a non-JSON response. Check that the /api routes are deployed.');
   }
   return body as T;
 }
@@ -124,13 +130,19 @@ export function setLocalSessionUser(user: AppUser | null) {
 
 export async function getCurrentUser(): Promise<AppUser | null> {
   const localUser = getLocalSessionUser();
-  if (DEMO_MODE) return localUser || DEMO_USER;
+  if (DEMO_MODE && (!localUser || localUser.isDemo)) return localUser || DEMO_USER;
   try {
     const res = await request<{ user: AppUser }>('/api/auth/me');
     setLocalSessionUser(res.user);
     return res.user;
   } catch (error) {
-    if (error instanceof Error && error.message === 'Please sign in to continue.') return localUser || null;
+    if (error instanceof Error && error.message === 'Please sign in to continue.') {
+      if (localUser && !localUser.isDemo) {
+        setLocalSessionUser(null);
+        return null;
+      }
+      return localUser || null;
+    }
     if (localUser) return localUser;
     throw error;
   }
@@ -229,9 +241,30 @@ export async function authenticate(email: string, password: string, mode: 'login
   }
 }
 
+export async function getGoogleClientId(): Promise<string> {
+  const res = await request<{ clientId: string }>('/api/auth/google/config');
+  if (typeof res.clientId !== 'string' || !res.clientId) {
+    throw new Error('Google sign-in is not configured on this deployment.');
+  }
+  return res.clientId;
+}
+
+export async function signInWithGoogle(credential: string): Promise<{ user: AppUser }> {
+  const res = await request<{ user: AppUser }>('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+  });
+  setLocalSessionUser(res.user);
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try { window.dispatchEvent(new CustomEvent('depressoai_mood_updated')); } catch {}
+  }
+  return res;
+}
+
 export async function signOut() {
+  const localUser = getLocalSessionUser();
   setLocalSessionUser(null);
-  if (DEMO_MODE) return { ok: true };
+  if (DEMO_MODE && (!localUser || localUser.isDemo)) return { ok: true };
   try {
     return await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
   } catch {

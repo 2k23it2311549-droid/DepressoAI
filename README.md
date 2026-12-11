@@ -82,7 +82,18 @@ The PHQ-4 check-in and mood history can optionally sync to MongoDB. Saving requi
 4. In one terminal run `npm run dev:server`; in another run `npm run dev`.
 5. Open `http://localhost:5173`, complete a check-in, and create an account to save it. `GET /api/health` checks live database connectivity.
 
-If MongoDB Atlas is unreachable at startup, `server/index.js` automatically falls back to a local persistent JSON store (`server/data/depressoai_store.json`) so the API remains usable. Before production use, deploy behind HTTPS, set a strong unique `AUTH_SECRET`, restrict Atlas network access, and review applicable privacy requirements.
+If MongoDB Atlas is unreachable during local development, `server/index.js` falls back to a local JSON store (`server/data/depressoai_store.json`). Vercel API routes require MongoDB because function filesystems are not persistent. Set a strong unique `AUTH_SECRET` and a valid `MONGODB_URI` in Vercel before enabling account sign-in or cloud history.
+
+### Google sign-in
+
+The login page uses Google's Identity Services button. The browser sends Google's signed ID token to `/api/auth/google`; the server verifies it against `GOOGLE_CLIENT_ID`, then issues the same secure session cookie used by password sign-in. Google sign-in requires the Vercel API function and MongoDB backend, so it is unavailable on static-only hosts such as GitHub Pages.
+
+1. In Google Cloud Console, create an OAuth client with application type **Web application**. Add `http://localhost:5173` as an authorized JavaScript origin and add the deployed Vercel domain (and any custom domain) before launch.
+2. Copy the Web client ID into local `.env` as `GOOGLE_CLIENT_ID`.
+3. In Vercel project settings, add `GOOGLE_CLIENT_ID`, `MONGODB_URI`, and a unique `AUTH_SECRET` (at least 32 characters) to the environments where the app is deployed. Do not put `AUTH_SECRET` or the MongoDB URI in any `VITE_` variable.
+4. Redeploy the Vercel project. The Google button appears when the server has a client ID configured.
+
+Google accounts are keyed by Google's stable subject ID. If a Google account presents a verified email already used by an app account, the server links it to that account.
 
 ---
 
