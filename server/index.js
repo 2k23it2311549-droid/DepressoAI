@@ -3,9 +3,10 @@ import { createHmac, randomBytes, scrypt as scryptCallback, scryptSync, timingSa
 import { promisify } from 'node:util';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, resolve, extname } from 'node:path';
+import { join, resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MongoClient, ObjectId } from 'mongodb';
+import { OAuth2Client } from 'google-auth-library';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const DIST_DIR = resolve(__dirname, '../dist');
@@ -15,6 +16,8 @@ const HOST = process.env.HOST ?? '0.0.0.0';
 const PORT = Number(process.env.PORT ?? 8000);
 const MONGODB_URI = process.env.MONGODB_URI;
 const AUTH_SECRET = process.env.AUTH_SECRET;
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const googleAuthClient = new OAuth2Client();
 const COOKIE_NAME = 'emotionvision_session';
 const SESSION_SECONDS = 60 * 60 * 24 * 7;
 const MAX_BODY_BYTES = 16 * 1024;
@@ -220,10 +223,26 @@ function setupFallbackDb() {
         const idStr = query._id.toString();
         return store.users.find((u) => u._id.toString() === idStr) || null;
       }
+      if (query.googleSub) {
+        return store.users.find((u) => u.googleSub === query.googleSub) || null;
+      }
       if (query.email) {
         return store.users.find((u) => u.email.toLowerCase() === query.email.toLowerCase()) || null;
       }
       return null;
+    },
+    async updateOne(query, update) {
+      const user = query.googleSub
+        ? store.users.find((u) => u.googleSub === query.googleSub)
+        : query._id
+        ? store.users.find((u) => u._id.toString() === query._id.toString())
+        : query.email
+        ? store.users.find((u) => u.email.toLowerCase() === query.email.toLowerCase())
+        : null;
+      if (!user) return { matchedCount: 0, modifiedCount: 0 };
+      Object.assign(user, update.$set ?? {});
+      persist();
+      return { matchedCount: 1, modifiedCount: 1 };
     },
     async insertOne(doc) {
       if (store.users.some((u) => u.email.toLowerCase() === doc.email.toLowerCase())) {
@@ -346,12 +365,16 @@ try {
   moodEntries = db.collection('mood_entries');
   await Promise.all([
     users.createIndex({ email: 1 }, { unique: true }),
+    users.createIndex({ googleSub: 1 }, { unique: true, sparse: true }),
     screenings.createIndex({ userId: 1, createdAt: -1 }),
     moodEntries.createIndex({ userId: 1, createdAt: -1 }),
   ]);
   isMongoConnected = true;
   console.log('✅ Connected to MongoDB Atlas successfully.');
 } catch (mongoError) {
+  if (process.env.VERCEL) {
+    throw new Error(`MongoDB is required for Vercel API routes: ${mongoError.message}`);
+  }
   const hostMatch = MONGODB_URI.match(/@([^/?]+)/);
   const host = hostMatch ? hostMatch[1] : 'MongoDB Cluster';
   console.warn('\n======================================================');
@@ -418,6 +441,30 @@ function getSessionUserId(req) {
 }
 
 async function readJson(req) {
+  let parsedBody;
+  try {
+    parsedBody = req.body;
+  } catch {
+    throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 });
+  }
+  if (parsedBody !== undefined && parsedBody !== null) {
+    if (typeof parsedBody === 'object' && !Buffer.isBuffer(parsedBody)) {
+      if (Buffer.byteLength(JSON.stringify(parsedBody), 'utf8') > MAX_BODY_BYTES) {
+        throw Object.assign(new Error('Request body is too large.'), { status: 413 });
+      }
+      return parsedBody;
+    }
+    const parsedText = Buffer.isBuffer(parsedBody) ? parsedBody.toString('utf8') : parsedBody;
+    if (typeof parsedText !== 'string') {
+      throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 });
+    }
+    if (Buffer.byteLength(parsedText, 'utf8') > MAX_BODY_BYTES) {
+      throw Object.assign(new Error('Request body is too large.'), { status: 413 });
+    }
+    try { return JSON.parse(parsedText || '{}'); }
+    catch { throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 }); }
+  }
+
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req) {
@@ -435,7 +482,7 @@ async function requireUser(req, res) {
     send(res, 401, { error: 'Please sign in to continue.' });
     return null;
   }
-  const user = await users.findOne({ _id: userId }, { projection: { email: 1 } });
+  const user = await users.findOne({ _id: userId }, { projection: { email: 1, displayName: 1 } });
   if (!user) {
     send(res, 401, { error: 'Please sign in to continue.' });
     return null;
@@ -462,7 +509,7 @@ function isSameOriginRequest(req) {
   return req.headers['x-requested-with'] === 'emotionvision-app';
 }
 
-const app = createServer(async (req, res) => {
+async function handleApiRequest(req, res) {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
   const method = req.method ?? 'GET';
 
@@ -484,7 +531,14 @@ const app = createServer(async (req, res) => {
       });
     }
 
-    if (method === 'POST' && ['/api/auth/register', '/api/auth/login', '/api/auth/logout'].includes(url.pathname) && !isSameOriginRequest(req)) {
+    if (method === 'GET' && url.pathname === '/api/auth/google/config') {
+      if (!GOOGLE_CLIENT_ID) {
+        return send(res, 503, { error: 'Google sign-in is not configured on this deployment.' });
+      }
+      return send(res, 200, { clientId: GOOGLE_CLIENT_ID });
+    }
+
+    if (method === 'POST' && ['/api/auth/register', '/api/auth/login', '/api/auth/logout', '/api/auth/google'].includes(url.pathname) && !isSameOriginRequest(req)) {
       return send(res, 403, { error: 'Request could not be verified.' });
     }
 
@@ -515,13 +569,70 @@ const app = createServer(async (req, res) => {
       const { email, password } = await readJson(req);
       const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
       const userDoc = await users.findOne({ email: normalizedEmail });
-      if (!userDoc || typeof password !== 'string') return send(res, 401, { error: 'Email or password is incorrect.' });
+      if (!userDoc || typeof password !== 'string' || typeof userDoc.passwordHash !== 'string' || typeof userDoc.salt !== 'string') {
+        return send(res, 401, { error: 'Email or password is incorrect.' });
+      }
       const candidate = (await scrypt(password, userDoc.salt, 64));
       const saved = Buffer.from(userDoc.passwordHash, 'hex');
       if (candidate.length !== saved.length || !timingSafeEqual(candidate, saved)) {
         return send(res, 401, { error: 'Email or password is incorrect.' });
       }
       const user = { id: userDoc._id.toString(), email: userDoc.email };
+      return send(res, 200, { user }, { 'Set-Cookie': cookieHeader(signSession(user.id)) });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/auth/google') {
+      if (!allowAuthAttempt(req, res)) return;
+      if (!GOOGLE_CLIENT_ID) return send(res, 503, { error: 'Google sign-in is not configured on this deployment.' });
+      const { credential } = await readJson(req);
+      if (typeof credential !== 'string' || credential.length < 100 || credential.length > 12_000) {
+        return send(res, 400, { error: 'Google did not return a valid sign-in credential.' });
+      }
+
+      let googleUser;
+      try {
+        const ticket = await googleAuthClient.verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_ID });
+        const payload = ticket.getPayload();
+        if (!payload?.sub || typeof payload.email !== 'string' || payload.email_verified !== true) {
+          return send(res, 401, { error: 'Google could not verify this account email.' });
+        }
+        googleUser = {
+          googleSub: payload.sub,
+          email: payload.email.trim().toLowerCase(),
+          displayName: typeof payload.name === 'string' ? payload.name.slice(0, 80) : '',
+        };
+      } catch {
+        return send(res, 401, { error: 'Google sign-in could not be verified. Please try again.' });
+      }
+
+      let userDoc = await users.findOne({ googleSub: googleUser.googleSub });
+      if (!userDoc) {
+        const existingEmailUser = await users.findOne({ email: googleUser.email });
+        if (existingEmailUser?.googleSub && existingEmailUser.googleSub !== googleUser.googleSub) {
+          return send(res, 409, { error: 'This email is already linked to a different Google account.' });
+        }
+        if (existingEmailUser) {
+          await users.updateOne(
+            { _id: existingEmailUser._id },
+            { $set: { googleSub: googleUser.googleSub, displayName: existingEmailUser.displayName || googleUser.displayName } },
+          );
+          userDoc = { ...existingEmailUser, googleSub: googleUser.googleSub, displayName: existingEmailUser.displayName || googleUser.displayName };
+        } else {
+          const result = await users.insertOne({
+            email: googleUser.email,
+            googleSub: googleUser.googleSub,
+            displayName: googleUser.displayName,
+            createdAt: new Date(),
+          });
+          userDoc = { _id: result.insertedId, ...googleUser };
+        }
+      }
+
+      const user = {
+        id: userDoc._id.toString(),
+        email: userDoc.email,
+        ...(userDoc.displayName ? { displayName: userDoc.displayName } : {}),
+      };
       return send(res, 200, { user }, { 'Set-Cookie': cookieHeader(signSession(user.id)) });
     }
 
@@ -532,7 +643,7 @@ const app = createServer(async (req, res) => {
     if (method === 'GET' && url.pathname === '/api/auth/me') {
       const user = await requireUser(req, res);
       if (!user) return;
-      return send(res, 200, { user: { id: user._id.toString(), email: user.email } });
+      return send(res, 200, { user: { id: user._id.toString(), email: user.email, ...(user.displayName ? { displayName: user.displayName } : {}) } });
     }
 
     if (url.pathname === '/api/screenings') {
@@ -669,16 +780,21 @@ const app = createServer(async (req, res) => {
     console.error('Request failed:', error?.message ?? 'Unknown error');
     return send(res, error?.status ?? 500, { error: error?.status ? error.message : 'The request could not be completed.' });
   }
-});
+}
 
-app.listen(PORT, HOST, () => {
-  console.log(`EmotionVision API listening on http://${HOST}:${PORT}`);
-});
+export { handleApiRequest };
 
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, async () => {
-    app.close();
-    await mongo?.close();
-    process.exit(0);
+if (!process.env.VERCEL) {
+  const app = createServer(handleApiRequest);
+  app.listen(PORT, HOST, () => {
+    console.log(`EmotionVision API listening on http://${HOST}:${PORT}`);
   });
+
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, async () => {
+      app.close();
+      await mongo?.close();
+      process.exit(0);
+    });
+  }
 }

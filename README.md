@@ -3,7 +3,7 @@
 
 A modern, responsive, privacy-first mental wellness web application built with **React 19**, **TypeScript**, **Vite 8**, **Tailwind CSS v4**, **Three.js**, **Recharts**, and **@huggingface/transformers (ONNX/WASM)**.
 
-DepressoAI combines **on-device facial expression reflection** (MediaPipe + FER2013 ONNX), **on-device text emotion analysis** (DistilRoBERTa ONNX), **on-device voice companion** (Web Audio prosody + Whisper-tiny ONNX speech transcription + empathetic TTS), a PHQ-4 self-report check-in, mood journaling, guided breathing, and optional MongoDB-backed score history. AI labels are estimates and do not assess or diagnose mental health.
+DepressoAI combines **on-device facial expression reflection** (MediaPipe + FER2013 ONNX), **on-device text emotion analysis** (DistilRoBERTa ONNX), **on-device voice companion** (Wav2Vec2 speech-emotion classification + Whisper-tiny transcription + transcript sentiment + empathetic TTS), a PHQ-4 self-report check-in, mood journaling, guided breathing, and optional MongoDB-backed score history. AI labels are estimates and do not assess or diagnose mental health.
 
 For complete project details and step-by-step setup, see the [Project Guide](PROJECT_GUIDE.md).
 
@@ -16,8 +16,8 @@ For complete project details and step-by-step setup, see the [Project Guide](PRO
   - `env.cacheDir = 'depressoai-models'` persists ONNX weights in the browser's Origin Private File System (OPFS) so repeat sessions skip model downloads.
   - MediaPipe `FaceDetector` is cached as a singleton (never closed between analyses), and Web Workers are warmed up eagerly on page mount.
   - Blank/too-dark frames and frames with no detected face are rejected before inference to prevent false predictions.
-- **Universal Voice Emotion AI**:
-  - Combines Web Audio API (`AnalyserNode`) volume/WPM metrics with Web Speech API transcription and an **on-device quantized Whisper-tiny (`onnx-community/whisper-tiny.en`)** fallback for browsers where `SpeechRecognition` is unavailable or produces no transcript (e.g., Firefox, Safari, offline).
+- **Voice Emotion Reflection**:
+  - Uses an **on-device quantized Wav2Vec2 speech-emotion classifier** on the recorded waveform, then combines it with transcript sentiment when speech text is available. Web Speech API provides a fast transcript; on-device quantized Whisper-tiny (`onnx-community/whisper-tiny.en`) is the fallback. Basic Web Audio volume and speech-rate metrics provide context, not the emotion prediction by themselves.
 - **Resilient Auth & Dual-Store Persistence**:
   - Zero-framework Node.js HTTP server (`server/index.js`) with `scrypt` password hashing, `HttpOnly; SameSite=Strict` HMAC-SHA256 cookies, CSRF header validation, per-IP rate limiting, and automatic local JSON fallback if MongoDB Atlas is unreachable.
 
@@ -56,6 +56,8 @@ Open `http://localhost:5173` in your browser.
 | `npm run preview` | Previews the production build locally |
 | `npm run eval:fer2013` | Evaluates the FER2013 ONNX model against a prepared test split |
 
+The GitHub Actions workflow always runs lint, tests, and build on `main`. Vercel handles the active deployment. GitHub Pages is an optional second host; to enable it, first set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**, then add the repository Actions variable `ENABLE_GITHUB_PAGES=true`.
+
 ---
 
 ## Local Demo Mode
@@ -80,7 +82,18 @@ The PHQ-4 check-in and mood history can optionally sync to MongoDB. Saving requi
 4. In one terminal run `npm run dev:server`; in another run `npm run dev`.
 5. Open `http://localhost:5173`, complete a check-in, and create an account to save it. `GET /api/health` checks live database connectivity.
 
-If MongoDB Atlas is unreachable at startup, `server/index.js` automatically falls back to a local persistent JSON store (`server/data/depressoai_store.json`) so the API remains usable. Before production use, deploy behind HTTPS, set a strong unique `AUTH_SECRET`, restrict Atlas network access, and review applicable privacy requirements.
+If MongoDB Atlas is unreachable during local development, `server/index.js` falls back to a local JSON store (`server/data/depressoai_store.json`). Vercel API routes require MongoDB because function filesystems are not persistent. Set a strong unique `AUTH_SECRET` and a valid `MONGODB_URI` in Vercel before enabling account sign-in or cloud history.
+
+### Google sign-in
+
+The login page uses Google's Identity Services button. The browser sends Google's signed ID token to `/api/auth/google`; the server verifies it against `GOOGLE_CLIENT_ID`, then issues the same secure session cookie used by password sign-in. Google sign-in requires the Vercel API function and MongoDB backend, so it is unavailable on static-only hosts such as GitHub Pages.
+
+1. In Google Cloud Console, create an OAuth client with application type **Web application**. Add `http://localhost:5173` as an authorized JavaScript origin and add the deployed Vercel domain (and any custom domain) before launch.
+2. Copy the Web client ID into local `.env` as `GOOGLE_CLIENT_ID`.
+3. In Vercel project settings, add `GOOGLE_CLIENT_ID`, `MONGODB_URI`, and a unique `AUTH_SECRET` (at least 32 characters) to the environments where the app is deployed. Do not put `AUTH_SECRET` or the MongoDB URI in any `VITE_` variable.
+4. Redeploy the Vercel project. The Google button appears when the server has a client ID configured.
+
+Google accounts are keyed by Google's stable subject ID. If a Google account presents a verified email already used by an app account, the server links it to that account.
 
 ---
 
@@ -124,7 +137,8 @@ DepressoAI/
 │   ├── workers/                # Dedicated Web Workers for ONNX/WASM inference
 │   │   ├── emotionWorker.ts        # DistilRoBERTa text emotion model
 │   │   ├── faceEmotionWorker.ts    # FER2013 facial expression model
-│   │   └── whisperWorker.ts        # Whisper-tiny speech-to-text fallback
+│   │   ├── whisperWorker.ts        # Whisper-tiny speech-to-text fallback
+│   │   └── voiceEmotionWorker.ts   # Wav2Vec2 voice-expression classifier
 │   ├── types/                  # TypeScript interfaces
 │   ├── utils/                  # Emotion formatting, emojis, and color tokens
 │   ├── App.tsx                 # Lazy-loaded routes + ErrorBoundary wrappers
@@ -147,7 +161,7 @@ DepressoAI/
 
 - **MongoDB:** Accounts, mood entries, and opt-in PHQ-4 score history are stored by the backend. The server stores scores and timestamps, not question-by-question answers or raw media.
 - **Text emotion reflection:** Runs quantized `onnx-community/emotion-english-distilroberta-base-ONNX` (`int8`) locally in `emotionWorker.ts`. Typed text is not sent to the API.
-- **Voice companion:** Captures microphone audio via `MediaRecorder` + Web Audio `AnalyserNode`, uses Web Speech API when available, and falls back to on-device `onnx-community/whisper-tiny.en` (`q8`) in `whisperWorker.ts` before running DistilRoBERTa emotion analysis (or acoustic prosody fallback if no speech is detected).
+- **Voice companion:** Captures microphone audio via `MediaRecorder`, resamples it to 16 kHz mono, and runs an on-device Wav2Vec2 speech-emotion classifier on the waveform. Web Speech API supplies transcript text when available; otherwise on-device `onnx-community/whisper-tiny.en` (`q8`) transcribes it in `whisperWorker.ts`. Transcript sentiment is combined as a secondary signal. The Wav2Vec2 model is loaded only when a recorded voice is analyzed and is cached for later use.
 - **Face expression reflection:** MediaPipe `FaceDetector` (`blaze_face_short_range`, singleton) detects and crops the largest face in the browser; dark/blank frames and frames with no detected face are rejected before inference. Quantized `onnx-community/face-emotion-detection-ONNX` (`uint8`) predicts seven visible-expression labels in `faceEmotionWorker.ts`. Photos are never sent to the server.
 - **Model evaluation:** For the publisher's original FER2013 CSV, run `npm run eval:fer2013 -- <path-to-fer2013.csv> --split PrivateTest --output reports/fer2013-private-test.json`. Or use the `Jeneral/fer-2013` test mirror: download `test.pt` from [the dataset repository](https://huggingface.co/datasets/Jeneral/fer-2013/tree/main), convert it with `python scripts/prepare-fer2013.py <test.pt> --output <test.jsonl>`, then run `npm run eval:fer2013 -- <test.jsonl> --output reports/fer2013-test.json`. Our 7,178-image run scored **68.97% accuracy** and **66.55% macro-F1**; see [the evaluation report](reports/fer2013-test-evaluation.json).
 - **Class-weighted fine-tuning:** `scripts/finetune-fer2013.py` trains a class-weighted head on `train.pt`; see [training metrics](reports/fer2013-weighted-head-larger-training.json) and [test comparison](reports/fer2013-weighted-head-larger-test-sample.json).

@@ -72,7 +72,7 @@ export function warmupWhisperWorker(): void {
  * Decode an audio Blob (webm/ogg/mp4/wav) into a 16 kHz mono Float32Array
  * suitable for Whisper ONNX inference.
  */
-async function decodeAudioTo16kMono(blob: Blob): Promise<Float32Array> {
+export async function decodeAudioTo16kMono(blob: Blob): Promise<Float32Array> {
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) {
     throw new Error('Web Audio API is unavailable in this browser.');
@@ -104,10 +104,19 @@ export async function transcribeAudioBlob(
 ): Promise<string> {
   onProgress?.('Preparing audio for on-device Whisper transcription…');
   const pcm16k = await decodeAudioTo16kMono(blob);
+  return transcribeAudioSamples(pcm16k, onProgress);
+}
+
+/** Transcribe already decoded 16 kHz mono samples without decoding a Blob twice. */
+export async function transcribeAudioSamples(
+  pcm16k: Float32Array,
+  onProgress?: (message: string) => void,
+): Promise<string> {
   const id = ++requestId;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, onProgress });
-    // Transfer the underlying ArrayBuffer to avoid copying large audio buffers
-    getWorker().postMessage({ id, audio: pcm16k }, [pcm16k.buffer]);
+    // Transfer a copy so the caller can also pass the samples to the emotion model.
+    const transferable = pcm16k.slice();
+    getWorker().postMessage({ id, audio: transferable }, [transferable.buffer]);
   });
 }

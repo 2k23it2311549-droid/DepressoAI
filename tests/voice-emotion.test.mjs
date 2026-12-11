@@ -52,8 +52,12 @@ async function loadVoiceEmotionService() {
     MOCK_ANALYZE_TEXT_CODE
   );
   source = source.replace(
-    "import { transcribeAudioBlob } from './whisperService';",
-    "const transcribeAudioBlob = async (_blob) => globalThis.__mockWhisperTranscript ?? '';"
+    "import { decodeAudioTo16kMono, transcribeAudioSamples } from './whisperService';",
+    "const decodeAudioTo16kMono = async (_blob) => new Float32Array(16000).fill(0.01);\nconst transcribeAudioSamples = async (_audio) => globalThis.__mockWhisperTranscript ?? '';"
+  );
+  source = source.replace(
+    "import { analyzeVoiceAcoustics } from './voiceAcousticEmotionService';",
+    "const analyzeVoiceAcoustics = async (_audio) => globalThis.__mockVoicePredictions ?? [{ label: 'neutral', score: 0.82 }, { label: 'happy', score: 0.1 }, { label: 'sad', score: 0.08 }];"
   );
   source = source.replace(
     "import { emotionSelfCareSuggestions } from '../data/mockData';",
@@ -170,17 +174,23 @@ test('analyzeVoice calculates fallback acoustic metrics when metrics object is o
   assert.ok(result.speechRate.includes('WPM'));
   assert.ok(['Soft & Gentle', 'Balanced & Steady', 'Expressive & Energetic'].includes(result.vocalEnergy));
   assert.equal(result.isDemo, false);
-  assert.ok(result.disclaimer.includes('Voice emotion models analyze spoken sentiment'));
+  assert.ok(result.disclaimer.includes('not a clinical assessment'));
 });
 
-test('analyzeVoice successfully analyzes acoustic audio notes when transcript is empty but audio metrics exist', async () => {
+test('analyzeVoice uses the speech-emotion model when transcript is empty but a recording exists', async () => {
+  globalThis.__mockVoicePredictions = [
+    { label: 'happy', score: 0.84 },
+    { label: 'neutral', score: 0.1 },
+    { label: 'sad', score: 0.06 },
+  ];
+  const fakeBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
   const acousticRes = await voiceService.analyzeVoice('', {
     durationSeconds: 8,
     speechRateWpm: 150,
     averageVolume: 65,
     vocalEnergy: 'Expressive & Energetic',
     wordCount: 0,
-  });
+  }, undefined, fakeBlob);
 
   assert.ok(['excited', 'happy'].includes(acousticRes.dominantEmotion));
   assert.ok(acousticRes.confidence > 0.7);
@@ -188,6 +198,7 @@ test('analyzeVoice successfully analyzes acoustic audio notes when transcript is
   assert.ok(acousticRes.spokenReflection.length > 20);
   assert.equal(acousticRes.transcript, '');
   assert.equal(acousticRes.audioDurationSeconds, 8);
+  delete globalThis.__mockVoicePredictions;
 });
 
 test('analyzeVoice keeps long transcripts intact while limiting model input', async () => {
@@ -243,6 +254,11 @@ test('analyzeVoice transcribes audioBlob via Whisper fallback when transcript is
   globalThis.__mockWhisperTranscript = 'I feel relieved and proud after finishing my presentation today';
   globalThis.__mockDominantEmotion = 'happy';
   globalThis.__mockConfidence = 0.91;
+  globalThis.__mockVoicePredictions = [
+    { label: 'happy', score: 0.84 },
+    { label: 'neutral', score: 0.1 },
+    { label: 'sad', score: 0.06 },
+  ];
 
   const fakeBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' });
   const result = await voiceService.analyzeVoice('', {
@@ -257,6 +273,7 @@ test('analyzeVoice transcribes audioBlob via Whisper fallback when transcript is
   assert.equal(result.dominantEmotion, 'happy');
 
   delete globalThis.__mockWhisperTranscript;
+  delete globalThis.__mockVoicePredictions;
 });
 
 test('analyzeVoice rejects non-speech recordings like hand clapping ([APPLAUSE])', async () => {

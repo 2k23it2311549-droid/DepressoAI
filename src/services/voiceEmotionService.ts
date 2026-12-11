@@ -1,6 +1,7 @@
 import type { EmotionLabel, EmotionScore, VoiceAnalysisResult } from '../types';
 import { analyzeText } from './textAnalysisService';
-import { transcribeAudioBlob } from './whisperService';
+import { decodeAudioTo16kMono, transcribeAudioSamples } from './whisperService';
+import { analyzeVoiceAcoustics } from './voiceAcousticEmotionService';
 import { emotionSelfCareSuggestions } from '../data/mockData';
 import type { VoiceMetrics } from '../hooks/useVoiceRecorder';
 
@@ -37,6 +38,36 @@ const EMPATHETIC_SPOKEN_REFLECTIONS: Record<EmotionLabel, (text: string, tone: s
     `Your voice carries a soothing, grounded peace. Speaking with such centered presence is restorative for both your mind and body. Cherish this serene state.`,
 };
 
+const VOICE_EMOTION_LABELS: Record<string, EmotionLabel> = {
+  angry: 'angry', anger: 'angry',
+  calm: 'calm',
+  disgust: 'disgusted', disgusted: 'disgusted',
+  fear: 'fearful', fearful: 'fearful',
+  happy: 'happy', happiness: 'happy', joy: 'happy',
+  neutral: 'neutral',
+  sad: 'sad', sadness: 'sad',
+  surprise: 'surprised', surprised: 'surprised',
+};
+
+const VOICE_EMOTION_ORDER: EmotionLabel[] = [
+  'happy', 'sad', 'angry', 'fearful', 'surprised', 'neutral', 'disgusted', 'calm',
+];
+
+function fuseEmotionScores(
+  acoustic: EmotionScore[] | null,
+  text: EmotionScore[] | null,
+): EmotionScore[] {
+  const acousticWeight = acoustic && text ? 0.7 : 1;
+  const textWeight = acoustic && text ? 0.3 : 0;
+  const acousticScores = new Map(acoustic?.map(score => [score.emotion, score.confidence]));
+  const textScores = new Map(text?.map(score => [score.emotion, score.confidence]));
+  return VOICE_EMOTION_ORDER.map(emotion => ({
+    emotion,
+    confidence: (acousticScores.get(emotion) ?? 0) * acousticWeight + (textScores.get(emotion) ?? 0) * textWeight,
+    label: emotion.charAt(0).toUpperCase() + emotion.slice(1),
+  })).sort((a, b) => b.confidence - a.confidence);
+}
+
 /**
  * Strip Whisper/ASR non-speech event tags (e.g. [APPLAUSE], [CLAPPING],
  * (music), *cough*, [BLANK_AUDIO], [SILENCE]) so percussive sounds or
@@ -57,6 +88,20 @@ export async function analyzeVoice(
 ): Promise<VoiceAnalysisResult> {
   let cleanTranscript = stripNonSpeechTokens(transcript);
   const hasAcousticAudio = Boolean(audioBlob || (metrics && (metrics.durationSeconds > 0 || metrics.averageVolume > 0)));
+  let audioSamples: Float32Array | null = null;
+  let acousticPredictions: EmotionScore[] | null = null;
+  let acousticFailure: string | null = null;
+  let whisperCompleted = false;
+
+  if (audioBlob) {
+    try {
+      onProgress?.('Preparing recorded audio for voice emotion analysis…');
+      audioSamples = await decodeAudioTo16kMono(audioBlob);
+    } catch (error) {
+      acousticFailure = error instanceof Error ? error.message : 'Could not decode the recorded audio.';
+      console.warn('Recorded audio could not be decoded for voice emotion analysis:', error);
+    }
+  }
 
   if (cleanTranscript.length < 5 && !hasAcousticAudio) {
     throw new Error('Please speak a few words or select a sample voice prompt to analyze.');
@@ -65,27 +110,23 @@ export async function analyzeVoice(
   // Universal browser fallback: when Web Speech API produced no transcript
   // (e.g. Firefox, Safari, or offline), transcribe the recorded audio on-device
   // using quantized Whisper-tiny before running emotion classification.
-  if (cleanTranscript.length < 5 && audioBlob) {
-    let whisperFailed = false;
+  if (cleanTranscript.length < 5 && audioSamples) {
     try {
-      const whisperRaw = await transcribeAudioBlob(audioBlob, onProgress);
+      const whisperRaw = await transcribeAudioSamples(audioSamples, onProgress);
+      whisperCompleted = true;
       const whisperText = stripNonSpeechTokens(whisperRaw);
       if (whisperText.length >= 5) {
         cleanTranscript = whisperText;
       }
     } catch (err) {
-      whisperFailed = true;
-      console.warn('Whisper on-device transcription unavailable, falling back to acoustic prosody:', err);
+      console.warn('Whisper on-device transcription unavailable; will analyze the audio signal directly:', err);
     }
+  }
 
-    // If Whisper ran on a real recording and found no spoken words (e.g. hand
-    // clapping, tapping, silence, or background noise), reject instead of
-    // guessing an emotion from raw volume.
-    if (!whisperFailed && cleanTranscript.length < 5) {
-      throw new Error(
-        'No clear speech detected in the recording. Clapping, tapping, or background noise cannot be analyzed as voice emotion—please speak a few words clearly.',
-      );
-    }
+  if (whisperCompleted && cleanTranscript.length < 5) {
+    throw new Error(
+      'No clear speech detected in the recording. Please speak a few words clearly and try again.',
+    );
   }
 
   // Derive acoustic characteristics
@@ -99,42 +140,44 @@ export async function analyzeVoice(
     wpm < 105 ? 'Soft & Gentle' : 'Balanced & Steady'
   );
 
-  let dominantEmotion: EmotionLabel;
-  let emotions: EmotionScore[];
+  if (audioSamples) {
+    onProgress?.('Analyzing vocal expression with an on-device speech-emotion model…');
+    try {
+      const predictions = await analyzeVoiceAcoustics(audioSamples, onProgress);
+      const scoresByEmotion = new Map<EmotionLabel, number>();
+      for (const prediction of predictions) {
+        const emotion = VOICE_EMOTION_LABELS[prediction.label.toLowerCase().trim()];
+        if (emotion && Number.isFinite(prediction.score)) scoresByEmotion.set(emotion, prediction.score);
+      }
+      if (scoresByEmotion.size === 0) throw new Error('The voice emotion model returned unsupported emotion labels.');
+      acousticPredictions = VOICE_EMOTION_ORDER.map(emotion => ({
+        emotion,
+        confidence: scoresByEmotion.get(emotion) ?? 0,
+        label: emotion.charAt(0).toUpperCase() + emotion.slice(1),
+      })).sort((a, b) => b.confidence - a.confidence);
+    } catch (error) {
+      acousticFailure = error instanceof Error ? error.message : 'The voice emotion model could not analyze this recording.';
+      console.warn('On-device voice emotion model unavailable:', error);
+    }
+  }
 
+  let textPredictions: EmotionScore[] | null = null;
   if (cleanTranscript.length >= 5) {
     onProgress?.('Evaluating vocal sentiment with on-device model…');
-    // Leverage the on-device neural emotion worker
     // The text model accepts at most 1,000 characters; preserve the full
     // transcript in the result while classifying a bounded excerpt.
-    const textResult = await analyzeText(cleanTranscript.slice(0, 1000), onProgress);
-    dominantEmotion = textResult.dominantEmotion;
-    emotions = textResult.emotions;
-  } else {
-    onProgress?.('Evaluating acoustic prosody, volume, and cadence…');
-    // Direct Acoustic Prosody Emotion Detection
-    if (vocalEnergy === 'Expressive & Energetic' || avgVol > 55) {
-      dominantEmotion = wpm > 140 ? 'excited' : 'happy';
-      emotions = [
-        { emotion: dominantEmotion, confidence: 0.84, label: dominantEmotion === 'excited' ? 'Excited' : 'Joyful' },
-        { emotion: 'calm', confidence: 0.10, label: 'Calm' },
-        { emotion: 'neutral', confidence: 0.06, label: 'Neutral' },
-      ];
-    } else if (vocalEnergy === 'Soft & Gentle' || avgVol < 30) {
-      dominantEmotion = 'calm';
-      emotions = [
-        { emotion: 'calm', confidence: 0.81, label: 'Calm' },
-        { emotion: 'neutral', confidence: 0.12, label: 'Neutral' },
-        { emotion: 'sad', confidence: 0.07, label: 'Sad' },
-      ];
-    } else {
-      dominantEmotion = 'neutral';
-      emotions = [
-        { emotion: 'neutral', confidence: 0.82, label: 'Neutral' },
-        { emotion: 'calm', confidence: 0.12, label: 'Calm' },
-        { emotion: 'happy', confidence: 0.06, label: 'Joyful' },
-      ];
+    try {
+      textPredictions = (await analyzeText(cleanTranscript.slice(0, 1000), onProgress)).emotions;
+    } catch (error) {
+      if (!acousticPredictions) throw error;
+      console.warn('Transcript emotion analysis unavailable; using the voice signal model result:', error);
     }
+  }
+
+  const emotions = fuseEmotionScores(acousticPredictions, textPredictions);
+  const dominantEmotion = emotions[0]?.emotion ?? 'neutral';
+  if (!acousticPredictions && !textPredictions) {
+    throw new Error(acousticFailure || 'Voice emotion analysis could not run. Please check your connection and try again.');
   }
 
   onProgress?.('Synthesizing acoustic tone and empathetic reflection…');
@@ -183,7 +226,11 @@ export async function analyzeVoice(
     keyThemes: uniqueThemes.length > 0 ? uniqueThemes : ['self-reflection', 'daily-checkin'],
     spokenReflection,
     wellnessTip,
-    disclaimer: 'Voice emotion models analyze spoken sentiment and cadence as estimates. They do not constitute a clinical assessment or medical evaluation.',
+    disclaimer: acousticPredictions && textPredictions
+      ? 'Voice emotion is estimated from both vocal expression and transcript meaning. Results can be wrong and are not a clinical assessment or diagnosis.'
+      : acousticPredictions
+        ? 'Voice emotion is estimated from vocal expression. Results can be wrong and are not a clinical assessment or diagnosis.'
+        : 'Voice emotion is estimated from transcript meaning because the vocal signal model was unavailable. Results can be wrong and are not a clinical assessment or diagnosis.',
     isDemo: false,
     audioDurationSeconds: duration,
   };
