@@ -95,6 +95,20 @@ The login page uses Google's Identity Services button. The browser sends Google'
 
 Google accounts are keyed by Google's stable subject ID. If a Google account presents a verified email already used by an app account, the server links it to that account.
 
+### Email/mobile accounts and password recovery
+
+The account page supports Google sign-in, email-and-password sign-in, and verified mobile-number sign-in. New mobile accounts must pass an SMS verification step before they can be created. Passwords are stored as salted scrypt hashes; password reset tokens are random, one-use challenges stored as hashes and expire after one hour. Email recovery sends a link with Resend; mobile recovery sends a Twilio Verify code. Phone numbers must use international E.164 format, for example `+14155552671`.
+
+On Vercel, `api/[...path].js` routes nested `/api/*` requests to the Node API in `server/index.js`; the Vite rewrite serves the frontend for other paths. Vercel environment variables must include `MONGODB_URI` and `AUTH_SECRET` or the API intentionally refuses to start. The project’s production database connection string must point to a persistent MongoDB deployment.
+
+Email/password accounts can be created without an email confirmation link. Set up Resend before launch if those users need password recovery. This feature requires the Node API and MongoDB; static-only GitHub Pages deployments cannot run these account endpoints. In Vercel, add the provider keys as server environment variables (never `VITE_` variables), then redeploy:
+
+- Email reset: `RESEND_API_KEY`, `PASSWORD_RESET_FROM`, and `APP_BASE_URL`. The sender address must use a domain verified in Resend; set `APP_BASE_URL` to the production app URL so the email returns to the correct deployment.
+- SMS sign-up and reset: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID` for a Twilio Verify service with SMS enabled.
+- Account storage/session: `MONGODB_URI` and a strong `AUTH_SECRET` (at least 32 characters), as above.
+
+If provider settings are missing, the login page explains that Google/SMS/email recovery is unavailable rather than pretending the action succeeded. Local demo email accounts remain browser-local and cannot use server password recovery.
+
 ---
 
 ## 📂 Project Structure

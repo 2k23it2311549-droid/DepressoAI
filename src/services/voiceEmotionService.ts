@@ -57,8 +57,8 @@ function fuseEmotionScores(
   acoustic: EmotionScore[] | null,
   text: EmotionScore[] | null,
 ): EmotionScore[] {
-  const acousticWeight = acoustic && text ? 0.7 : 1;
-  const textWeight = acoustic && text ? 0.3 : 0;
+  const acousticWeight = acoustic && text ? 0.7 : acoustic ? 1 : 0;
+  const textWeight = acoustic && text ? 0.3 : text ? 1 : 0;
   const acousticScores = new Map(acoustic?.map(score => [score.emotion, score.confidence]));
   const textScores = new Map(text?.map(score => [score.emotion, score.confidence]));
   return VOICE_EMOTION_ORDER.map(emotion => ({
@@ -92,6 +92,7 @@ export async function analyzeVoice(
   let acousticPredictions: EmotionScore[] | null = null;
   let acousticFailure: string | null = null;
   let whisperCompleted = false;
+  let whisperReportedNonSpeech = false;
 
   if (audioBlob) {
     try {
@@ -117,13 +118,15 @@ export async function analyzeVoice(
       const whisperText = stripNonSpeechTokens(whisperRaw);
       if (whisperText.length >= 5) {
         cleanTranscript = whisperText;
+      } else if (/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/.test(whisperRaw)) {
+        whisperReportedNonSpeech = true;
       }
     } catch (err) {
       console.warn('Whisper on-device transcription unavailable; will analyze the audio signal directly:', err);
     }
   }
 
-  if (whisperCompleted && cleanTranscript.length < 5) {
+  if (whisperCompleted && whisperReportedNonSpeech && cleanTranscript.length < 5) {
     throw new Error(
       'No clear speech detected in the recording. Please speak a few words clearly and try again.',
     );

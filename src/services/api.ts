@@ -1,6 +1,7 @@
 export interface AppUser {
   id: string;
   email: string;
+  phone?: string;
   displayName?: string;
   isDemo?: boolean;
 }
@@ -148,57 +149,62 @@ export async function getCurrentUser(): Promise<AppUser | null> {
   }
 }
 
-export async function authenticate(email: string, password: string, mode: 'login' | 'register') {
-  const normalizedEmail = email.trim().toLowerCase();
+function normalizePhoneInput(value: string): string {
+  const phone = value.trim().replace(/[\s().-]/g, '');
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : '';
+}
 
-  // Validate format before submission
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
-    throw new Error('Enter a valid email address.');
-  }
-  if (!password || password.length < 4) {
-    throw new Error('Use a password of at least 4 characters.');
+function normalizeLoginIdentifier(value: string): string {
+  const email = value.trim().toLowerCase();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254) return email;
+  return normalizePhoneInput(value);
+}
+
+export async function authenticate(identifier: string, password: string, mode: 'login' | 'register', verificationToken?: string) {
+  const normalizedIdentifier = normalizeLoginIdentifier(identifier);
+  const isPhoneIdentifier = normalizedIdentifier.startsWith('+');
+  if (!normalizedIdentifier) throw new Error('Enter a valid email address or mobile number with its country code.');
+  if (typeof password !== 'string' || password.length < (mode === 'register' ? 8 : 1) || password.length > 128) {
+    throw new Error(mode === 'register' ? 'Use a password with at least 8 characters.' : 'Enter your password.');
   }
 
-  // 1. Attempt live Cloud / MongoDB backend
   try {
     const res = await request<{ user: AppUser }>(`/api/auth/${mode}`, {
       method: 'POST',
-      body: JSON.stringify({ email: normalizedEmail, password }),
+      body: JSON.stringify({ identifier: normalizedIdentifier, password, ...(verificationToken ? { verificationToken } : {}) }),
     });
     setLocalSessionUser(res.user);
-    // Notify app of session update
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       try { window.dispatchEvent(new CustomEvent('depressoai_mood_updated')); } catch {}
     }
     return res;
   } catch (error) {
     const msg = error instanceof Error ? error.message : '';
-    // If it's a specific validation or auth error from the backend, rethrow it for user feedback
-    if (
-      msg === 'An account with that email already exists.' ||
-      msg === 'Email or password is incorrect.' ||
-      msg === 'Enter a valid email address.' ||
-      msg === 'Use a password of at least 4 characters.'
-    ) {
-      throw error;
+    if ([
+      'An account with that email already exists.',
+      'An account with that email or mobile number already exists.',
+      'That mobile number already has an account. Sign in instead.',
+      'Email or password is incorrect.',
+      'Enter a valid email address or mobile number with its country code.',
+      'Use a password with at least 8 characters.',
+      'Verify this mobile number before creating your account.',
+    ].includes(msg)) throw error;
+    if (isPhoneIdentifier) {
+      throw new Error(mode === 'register'
+        ? 'Mobile sign-up needs the live API and SMS verification service. Configure Twilio Verify and try again.'
+        : 'Mobile sign-in needs the live API server. Start the backend or try again when the service is available.');
     }
-    // Otherwise, the backend server is offline or running on static hosting (Vercel/Netlify):
-    // Fall through to seamless local accounts management
   }
 
-  // 2. Local Account Management (supports offline, demo, and static web deployments)
   const accounts = getLocalAccounts();
-  const existingAccount = accounts.find(a => a.email === normalizedEmail);
-
+  const existingAccount = accounts.find((account) => account.email === normalizedIdentifier);
   if (mode === 'register') {
-    if (existingAccount) {
-      throw new Error('An account with that email already exists.');
-    }
+    if (existingAccount) throw new Error('An account with that email already exists.');
     const salt = generateSalt();
     const passwordHash = await hashLocalPassword(password, salt);
     const newAccount: LocalAccount = {
       id: `local-${Date.now()}`,
-      email: normalizedEmail,
+      email: normalizedIdentifier,
       passwordHash,
       salt,
       createdAt: new Date().toISOString(),
@@ -207,38 +213,75 @@ export async function authenticate(email: string, password: string, mode: 'login
     const user: AppUser = { id: newAccount.id, email: newAccount.email, isDemo: true };
     setLocalSessionUser(user);
     return { user, isLocalAccount: true };
-  } else {
-    // Mode === 'login'
-    // Support pre-seeded evaluation accounts
-    const isPreSeeded =
-      ((normalizedEmail === 'demo@depresso.ai' || normalizedEmail === 'demo@emotionvision.ai') &&
-        (password === 'Password12345!' || password === 'Password123!' || password === 'demo123')) ||
-      ((normalizedEmail === 'alex.wellness@depresso.ai' || normalizedEmail === 'alex.wellness@emotionvision.ai') &&
-        (password === 'Password12345!' || password === 'Password123!' || password === 'alex123'));
+  }
 
-    if (isPreSeeded) {
-      const user: AppUser = { id: `preset-${normalizedEmail}`, email: normalizedEmail, isDemo: true };
-      setLocalSessionUser(user);
-      return { user, isLocalAccount: true };
-    }
-
-    if (!existingAccount) {
-      throw new Error('Email or password is incorrect.');
-    }
-
-    if (existingAccount.passwordHash && existingAccount.salt) {
-      const candidateHash = await hashLocalPassword(password, existingAccount.salt);
-      if (candidateHash !== existingAccount.passwordHash) {
-        throw new Error('Email or password is incorrect.');
-      }
-    } else if (existingAccount.password && existingAccount.password !== password) {
-      throw new Error('Email or password is incorrect.');
-    }
-
-    const user: AppUser = { id: existingAccount.id, email: existingAccount.email, isDemo: true };
+  const isPreSeeded =
+    ((normalizedIdentifier === 'demo@depresso.ai' || normalizedIdentifier === 'demo@emotionvision.ai') &&
+      (password === 'Password12345!' || password === 'Password123!' || password === 'demo123')) ||
+    ((normalizedIdentifier === 'alex.wellness@depresso.ai' || normalizedIdentifier === 'alex.wellness@emotionvision.ai') &&
+      (password === 'Password12345!' || password === 'Password123!' || password === 'alex123'));
+  if (isPreSeeded) {
+    const user: AppUser = { id: `preset-${normalizedIdentifier}`, email: normalizedIdentifier, isDemo: true };
     setLocalSessionUser(user);
     return { user, isLocalAccount: true };
   }
+  if (!existingAccount) throw new Error('Email or password is incorrect.');
+  if (existingAccount.passwordHash && existingAccount.salt) {
+    const candidateHash = await hashLocalPassword(password, existingAccount.salt);
+    if (candidateHash !== existingAccount.passwordHash) throw new Error('Email or password is incorrect.');
+  } else if (existingAccount.password && existingAccount.password !== password) {
+    throw new Error('Email or password is incorrect.');
+  }
+  const user: AppUser = { id: existingAccount.id, email: existingAccount.email, isDemo: true };
+  setLocalSessionUser(user);
+  return { user, isLocalAccount: true };
+}
+
+export async function sendPhoneSignUpCode(phone: string): Promise<void> {
+  const normalizedPhone = normalizePhoneInput(phone);
+  if (!normalizedPhone) throw new Error('Enter a valid mobile number with its country code, such as +14155552671.');
+  await request<{ ok: boolean }>('/api/auth/phone/send-code', {
+    method: 'POST',
+    body: JSON.stringify({ phone: normalizedPhone }),
+  });
+}
+
+export async function verifyPhoneSignUpCode(phone: string, code: string): Promise<string> {
+  const normalizedPhone = normalizePhoneInput(phone);
+  if (!normalizedPhone || !/^\d{4,10}$/.test(code.trim())) throw new Error('Enter the mobile number and verification code.');
+  const result = await request<{ verificationToken: string }>('/api/auth/phone/verify-code', {
+    method: 'POST',
+    body: JSON.stringify({ phone: normalizedPhone, code: code.trim() }),
+  });
+  return result.verificationToken;
+}
+
+export async function requestPasswordReset(identifier: string): Promise<void> {
+  const normalizedIdentifier = normalizeLoginIdentifier(identifier);
+  if (!normalizedIdentifier) throw new Error('Enter your account email or mobile number with its country code.');
+  await request<{ ok: boolean }>('/api/auth/password/forgot', {
+    method: 'POST',
+    body: JSON.stringify({ identifier: normalizedIdentifier }),
+  });
+}
+
+export async function verifyPhoneResetCode(phone: string, code: string): Promise<string> {
+  const normalizedPhone = normalizePhoneInput(phone);
+  if (!normalizedPhone || !/^\d{4,10}$/.test(code.trim())) throw new Error('Enter the mobile number and verification code.');
+  const result = await request<{ resetToken: string }>('/api/auth/phone/verify-reset-code', {
+    method: 'POST',
+    body: JSON.stringify({ phone: normalizedPhone, code: code.trim() }),
+  });
+  return result.resetToken;
+}
+
+export async function resetPassword(resetToken: string, newPassword: string): Promise<void> {
+  if (!resetToken) throw new Error('This reset link is missing or invalid. Request a new one.');
+  if (newPassword.length < 8 || newPassword.length > 128) throw new Error('Use a password with at least 8 characters.');
+  await request<{ ok: boolean }>('/api/auth/password/reset', {
+    method: 'POST',
+    body: JSON.stringify({ resetToken, newPassword }),
+  });
 }
 
 export async function getGoogleClientId(): Promise<string> {
