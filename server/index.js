@@ -147,9 +147,6 @@ function serveStaticFile(res, filePath, isImmutable = false) {
   }
 }
 
-if (!MONGODB_URI) throw new Error('MONGODB_URI is required. Copy .env.example to .env and configure it.');
-if (!AUTH_SECRET || AUTH_SECRET.length < 32) throw new Error('AUTH_SECRET must contain at least 32 characters.');
-
 function setupFallbackDb() {
   const DATA_DIR = resolve(__dirname, 'data');
   const DATA_FILE = resolve(DATA_DIR, 'depressoai_store.json');
@@ -484,51 +481,54 @@ let moodEntries;
 let authChallenges;
 let isMongoConnected = false;
 
-try {
-  mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-  await mongo.connect();
-  db = mongo.db();
-  users = db.collection('users');
-  screenings = db.collection('screenings');
-  moodEntries = db.collection('mood_entries');
-  authChallenges = db.collection('auth_challenges');
-  const userIndexes = await users.listIndexes().toArray();
-  const emailIndex = userIndexes.find((index) => index.name === 'email_1');
-  if (emailIndex && !emailIndex.partialFilterExpression) {
-    await users.dropIndex('email_1');
-  }
-  await Promise.all([
-    users.createIndex({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
-    users.createIndex({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } }),
-    users.createIndex({ googleSub: 1 }, { unique: true, sparse: true }),
-    authChallenges.createIndex({ tokenHash: 1 }, { unique: true }),
-    authChallenges.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    screenings.createIndex({ userId: 1, createdAt: -1 }),
-    moodEntries.createIndex({ userId: 1, createdAt: -1 }),
-  ]);
-  isMongoConnected = true;
-  console.log('✅ Connected to MongoDB Atlas successfully.');
-} catch (mongoError) {
-  if (process.env.VERCEL) {
-    throw new Error(`MongoDB is required for Vercel API routes: ${mongoError.message}`);
-  }
-  const hostMatch = MONGODB_URI.match(/@([^/?]+)/);
-  const host = hostMatch ? hostMatch[1] : 'MongoDB Cluster';
-  console.warn('\n======================================================');
-  console.warn('⚠️  MONGODB CONNECTION NOTICE:');
-  console.warn(`   Could not establish direct connection to: ${host}`);
-  console.warn(`   Detail: ${mongoError.message}`);
-  console.warn('   👉 Action: To store directly in MongoDB Atlas:');
-  console.warn('      1. Go to cloud.mongodb.com -> Security -> Network Access');
-  console.warn('      2. Add IP Address: 0.0.0.0/0 (Allow from Anywhere)');
-  console.warn('   Running on persistent local store so API & storage remain 100% active.');
-  console.warn('======================================================\n');
+if (MONGODB_URI && AUTH_SECRET && AUTH_SECRET.length >= 32) {
+  try {
+    mongo = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+    await mongo.connect();
+    db = mongo.db();
+    users = db.collection('users');
+    screenings = db.collection('screenings');
+    moodEntries = db.collection('mood_entries');
+    authChallenges = db.collection('auth_challenges');
+    const userIndexes = await users.listIndexes().toArray();
+    const emailIndex = userIndexes.find((index) => index.name === 'email_1');
+    if (emailIndex && !emailIndex.partialFilterExpression) {
+      await users.dropIndex('email_1');
+    }
+    await Promise.all([
+      users.createIndex({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } }),
+      users.createIndex({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } }),
+      users.createIndex({ googleSub: 1 }, { unique: true, sparse: true }),
+      authChallenges.createIndex({ tokenHash: 1 }, { unique: true }),
+      authChallenges.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      screenings.createIndex({ userId: 1, createdAt: -1 }),
+      moodEntries.createIndex({ userId: 1, createdAt: -1 }),
+    ]);
+    isMongoConnected = true;
+    console.log('✅ Connected to MongoDB Atlas successfully.');
+  } catch (mongoError) {
+    if (process.env.VERCEL) {
+      console.error('MongoDB connection failed for Vercel API.');
+    } else {
+      const hostMatch = MONGODB_URI.match(/@([^/?]+)/);
+      const host = hostMatch ? hostMatch[1] : 'MongoDB Cluster';
+      console.warn('\n======================================================');
+      console.warn('⚠️  MONGODB CONNECTION NOTICE:');
+      console.warn(`   Could not establish direct connection to: ${host}`);
+      console.warn(`   Detail: ${mongoError.message}`);
+      console.warn('   👉 Action: To store directly in MongoDB Atlas:');
+      console.warn('      1. Go to cloud.mongodb.com -> Security -> Network Access');
+      console.warn('      2. Add IP Address: 0.0.0.0/0 (Allow from Anywhere)');
+      console.warn('   Running on persistent local store so API & storage remain 100% active.');
+      console.warn('======================================================\n');
 
-  const fallback = setupFallbackDb();
-  users = fallback.users;
-  screenings = fallback.screenings;
-  moodEntries = fallback.moodEntries;
-  authChallenges = fallback.authChallenges;
+      const fallback = setupFallbackDb();
+      users = fallback.users;
+      screenings = fallback.screenings;
+      moodEntries = fallback.moodEntries;
+      authChallenges = fallback.authChallenges;
+    }
+  }
 }
 
 const authAttempts = new Map();
@@ -689,7 +689,7 @@ async function handleApiRequest(req, res) {
       }
       return send(res, 200, {
         ok: true,
-        database: mongoHealthy ? 'mongodb-atlas' : 'local-persistent-fallback',
+        database: mongoHealthy ? 'mongodb-atlas' : process.env.VERCEL ? 'unavailable' : 'local-persistent-fallback',
         mongoConnected: mongoHealthy,
       });
     }
@@ -699,6 +699,24 @@ async function handleApiRequest(req, res) {
         return send(res, 503, { error: 'Google sign-in is not configured on this deployment.' });
       }
       return send(res, 200, { clientId: GOOGLE_CLIENT_ID });
+    }
+
+    const databaseRoutes = [
+      '/api/auth/register', '/api/auth/login', '/api/auth/phone/send-code', '/api/auth/phone/verify-code',
+      '/api/auth/phone/verify-reset-code', '/api/auth/password/forgot', '/api/auth/password/reset',
+      '/api/auth/google', '/api/auth/me', '/api/screenings', '/api/mood-entries',
+    ];
+    const needsDatabase = databaseRoutes.includes(url.pathname) || /^\/api\/(screenings|mood-entries)\/[a-f\d]{24}$/i.test(url.pathname);
+    if (needsDatabase) {
+      if (!MONGODB_URI) {
+        return send(res, 503, { error: 'Account storage is not configured. Add MONGODB_URI in the Vercel project settings.' });
+      }
+      if (!AUTH_SECRET || AUTH_SECRET.length < 32) {
+        return send(res, 503, { error: 'Authentication is not configured. Add an AUTH_SECRET of at least 32 characters in the Vercel project settings.' });
+      }
+      if (!isMongoConnected || !users) {
+        return send(res, 503, { error: 'Account storage is unavailable. Check the MongoDB connection and Atlas network access.' });
+      }
     }
 
     const protectedAuthPosts = [
@@ -1062,6 +1080,9 @@ async function handleApiRequest(req, res) {
 export { handleApiRequest };
 
 if (!process.env.VERCEL) {
+  if (!MONGODB_URI) throw new Error('MONGODB_URI is required. Copy .env.example to .env and configure it.');
+  if (!AUTH_SECRET || AUTH_SECRET.length < 32) throw new Error('AUTH_SECRET must contain at least 32 characters.');
+
   const app = createServer(handleApiRequest);
   app.listen(PORT, HOST, () => {
     console.log(`EmotionVision API listening on http://${HOST}:${PORT}`);
