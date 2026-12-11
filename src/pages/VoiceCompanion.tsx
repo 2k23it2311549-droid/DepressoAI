@@ -66,12 +66,14 @@ export const VoiceCompanion: React.FC = () => {
   const [selectedPersona, setSelectedPersona] = useState<VoicePersona>('empathetic');
   const [voiceRate, setVoiceRate] = useState<number>(1.0);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const autoSpeakTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Preload on-device Whisper & DistilRoBERTa workers and stop synthesis on unmount
   useEffect(() => {
     warmupWhisperWorker();
     warmupTextWorker();
     return () => {
+      if (autoSpeakTimeoutRef.current) clearTimeout(autoSpeakTimeoutRef.current);
       voiceSynthesis.stop();
     };
   }, []);
@@ -85,12 +87,17 @@ export const VoiceCompanion: React.FC = () => {
 
   // Trigger Voice Emotion Analysis
   const handleAnalyze = async () => {
-    const currentTranscript = recState.transcript.trim();
-    const currentMetrics = recState.metrics;
-    const currentAudioBlob = recState.audioBlob;
+    let currentTranscript = recState.transcript.trim();
+    let currentMetrics = recState.metrics;
+    let currentAudioBlob = recState.audioBlob;
 
     if (recState.isRecording) {
-      stopRecording();
+      const completedRecording = await stopRecording();
+      if (completedRecording) {
+        currentTranscript = completedRecording.transcript.trim();
+        currentMetrics = completedRecording.metrics;
+        currentAudioBlob = completedRecording.audioBlob;
+      }
     }
 
     if (!currentTranscript && !currentAudioBlob && !recState.audioUrl) {
@@ -110,8 +117,10 @@ export const VoiceCompanion: React.FC = () => {
       addToast('Voice emotion reflection ready!', 'success');
 
       // Automatically speak the empathetic reflection in the chosen AI voice persona
-      setTimeout(() => {
-        handlePlayAiVoice(result.spokenReflection);
+      if (autoSpeakTimeoutRef.current) clearTimeout(autoSpeakTimeoutRef.current);
+      autoSpeakTimeoutRef.current = setTimeout(() => {
+        autoSpeakTimeoutRef.current = null;
+        handlePlayAiVoice(result.spokenReflection, true);
       }, 500);
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Could not complete voice emotion analysis.', 'error');
@@ -121,11 +130,11 @@ export const VoiceCompanion: React.FC = () => {
   };
 
   // Play AI Voice Spoken Reflection
-  const handlePlayAiVoice = (textToSpeak?: string) => {
+  const handlePlayAiVoice = (textToSpeak?: string, forcePlay = false) => {
     const text = textToSpeak || voiceResult?.spokenReflection;
     if (!text) return;
 
-    if (isSpeaking) {
+    if (isSpeaking && !forcePlay) {
       voiceSynthesis.stop();
       setIsSpeaking(false);
       return;
@@ -270,7 +279,11 @@ export const VoiceCompanion: React.FC = () => {
                   )}
                   {!recState.isRecording ? (
                     <button
-                      onClick={startRecording}
+                      onClick={() => {
+                        if (autoSpeakTimeoutRef.current) clearTimeout(autoSpeakTimeoutRef.current);
+                        autoSpeakTimeoutRef.current = null;
+                        startRecording();
+                      }}
                       className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-tr from-teal-500 to-violet-600 hover:from-teal-400 hover:to-violet-500 text-white flex items-center justify-center shadow-xl shadow-teal-500/25 transition-all transform hover:scale-105 active:scale-95 cursor-pointer btn-glow touch-press relative z-10"
                       title="Start Voice Recording"
                       aria-label="Start Voice Recording"
