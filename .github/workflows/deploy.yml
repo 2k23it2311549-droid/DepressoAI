@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -48,7 +51,7 @@ jobs:
   deploy:
     # Vercel is the active deployment target. Enable this optional job only
     # after configuring Settings > Pages with GitHub Actions as the source.
-    if: github.event.repository.private == false && vars.ENABLE_GITHUB_PAGES == 'true'
+    if: github.event_name == 'push' && github.event.repository.private == false && vars.ENABLE_GITHUB_PAGES == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
