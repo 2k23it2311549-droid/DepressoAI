@@ -1,0 +1,86 @@
+<svg width="1200" height="300" viewBox="0 0 1200 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="50%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#09111E"/>
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(260 130) rotate(25) scale(340 200)">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 170) rotate(-15) scale(360 220)">
+      <stop offset="0%" stop-color="#14B8A6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#14B8A6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2DD4BF"/>
+    </linearGradient>
+    <linearGradient id="badgeFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="300" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="20" fill="url(#glowLeft)"/>
+  <rect width="1200" height="300" rx="20" fill="url(#glowRight)"/>
+  <rect x="1" y="1" width="1198" height="298" rx="19" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Subtle Grid -->
+  <g opacity="0.08" stroke="#94A3B8" stroke-width="1">
+    <path d="M0 60H1200M0 120H1200M0 180H1200M0 240H1200"/>
+    <path d="M150 0V300M300 0V300M450 0V300M600 0V300M750 0V300M900 0V300M1050 0V300"/>
+  </g>
+
+  <!-- Neural Ring Graphic on Right -->
+  <g transform="translate(980, 150)" opacity="0.85">
+    <circle cx="0" cy="0" r="88" stroke="url(#accent)" stroke-width="1.5" stroke-dasharray="6 6"/>
+    <circle cx="0" cy="0" r="62" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="34" fill="url(#badgeFill)" opacity="0.18"/>
+    <circle cx="0" cy="0" r="10" fill="url(#accent)"/>
+    <circle cx="-62" cy="0" r="4" fill="#8B5CF6"/>
+    <circle cx="62" cy="0" r="4" fill="#2DD4BF"/>
+    <circle cx="0" cy="-62" r="4" fill="#38BDF8"/>
+    <circle cx="0" cy="62" r="4" fill="#A78BFA"/>
+    <path d="M-62 0L0 0L62 0M0 -62L0 62" stroke="url(#accent)" stroke-width="1" opacity="0.45"/>
+  </g>
+
+  <!-- Left Content -->
+  <g transform="translate(72, 68)">
+    <rect x="0" y="0" width="56" height="56" rx="14" fill="url(#badgeFill)"/>
+    <path d="M28 15C21.5 15 16.5 19.8 16.5 26C16.5 29.4 18 32.4 20.4 34.4V39C20.4 40.1 21.3 41 22.4 41H33.6C34.7 41 35.6 40.1 35.6 39V34.4C38 32.4 39.5 29.4 39.5 26C39.5 19.8 34.5 15 28 15Z" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 19V35M23 24H33M24.5 30H31.5" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+
+    <text x="76" y="39" fill="#FFFFFF" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="40" font-weight="800" letter-spacing="-0.8">
+      Depresso<tspan fill="#2DD4BF">AI</tspan>
+    </text>
+    <text x="78" y="62" fill="#A78BFA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" letter-spacing="2.4">
+      PRIVACY-FIRST ON-DEVICE MULTIMODAL WELLNESS
+    </text>
+
+    <text x="0" y="108" fill="#CBD5E1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="18" font-weight="400">
+      Edge-AI facial, vocal, and text emotion reflection running 100% locally in Web Workers.
+    </text>
+
+    <!-- Tech Pills -->
+    <g transform="translate(0, 134)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">
+      <rect x="0" y="0" width="96" height="28" rx="8" fill="#1E293B" stroke="#334155"/>
+      <text x="48" y="18" fill="#E2E8F0" text-anchor="middle">React 19</text>
+
+      <rect x="108" y="0" width="110" height="28" rx="8" fill="#1E293B" stroke="#334155"/>
+      <text x="163" y="18" fill="#38BDF8" text-anchor="middle">TypeScript</text>
+
+      <rect x="230" y="0" width="114" height="28" rx="8" fill="#1E293B" stroke="#334155"/>
+      <text x="287" y="18" fill="#2DD4BF" text-anchor="middle">ONNX / WASM</text>
+
+      <rect x="356" y="0" width="108" height="28" rx="8" fill="#1E293B" stroke="#334155"/>
+      <text x="410" y="18" fill="#A78BFA" text-anchor="middle">MediaPipe</text>
+
+      <rect x="476" y="0" width="100" height="28" rx="8" fill="#1E293B" stroke="#334155"/>
+      <text x="526" y="18" fill="#34D399" text-anchor="middle">MongoDB</text>
+    </g>
+  </g>
+</svg>
