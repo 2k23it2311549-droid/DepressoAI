@@ -1,5 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { AppProvider } from './context/AppContext';
 import { AppLayout } from './layouts/AppLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -20,6 +21,7 @@ export function App() {
     <ErrorBoundary>
       <AppProvider>
         <BrowserRouter>
+          <Analytics />
           <Suspense fallback={<div className="min-h-screen app-shell grid place-items-center" role="status"><div className="animate-pulse text-sm font-medium">Loading page…</div></div>}>
           <Routes>
             {/* Public Landing & Auth Pages */}
