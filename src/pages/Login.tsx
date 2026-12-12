@@ -13,6 +13,7 @@ import {
   Mail,
   Phone,
   ShieldCheck,
+  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import { useApp } from '../context/useApp';
@@ -175,6 +176,45 @@ export const Login: React.FC = () => {
   const clearMessages = () => {
     setErrorMessage('');
     setNotice('');
+  };
+
+  const fillDemoLogin = (demoEmail: string, demoPass: string) => {
+    clearMessages();
+    setIdentifier(demoEmail);
+    setPassword(demoPass);
+  };
+
+  const handleInstantDemoLogin = async () => {
+    clearMessages();
+    const demoEmail = 'demo@depresso.ai';
+    const demoPass = 'demo123';
+    setIdentifier(demoEmail);
+    setPassword(demoPass);
+    setBusy(true);
+    try {
+      const result = await authenticate(demoEmail, demoPass, 'login');
+      const name = result.user.displayName || result.user.email.split('@')[0] || 'Demo User';
+      updateProfileName(name);
+      addToast('Signed in with demo account.', 'success');
+      navigate('/dashboard');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Demo sign-in failed.';
+      setErrorMessage(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fillDemoSignup = () => {
+    clearMessages();
+    if (signupMethod === 'email') {
+      const suffix = Math.floor(1000 + Math.random() * 9000);
+      setIdentifier(`tester.${suffix}@depresso.ai`);
+    } else {
+      setIdentifier('+14155552671');
+    }
+    setPassword('Password12345!');
+    setConfirmPassword('Password12345!');
   };
 
   const handleAuthSubmit = async (event: FormEvent) => {
@@ -440,6 +480,43 @@ export const Login: React.FC = () => {
               <button type="submit" disabled={busy} className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 hover:from-violet-500 hover:to-teal-400 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-violet-500/20 transition-all disabled:opacity-50">
                 {busy ? 'Signing in…' : <>Sign In <ArrowRight className="w-4 h-4" /></>}
               </button>
+
+              <div className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-violet-200">
+                    <Sparkles className="w-3.5 h-3.5 text-teal-400" />
+                    Testing Demo Accounts
+                  </span>
+                  <span className="text-slate-400 font-mono text-[10px]">demo@depresso.ai / demo123</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => fillDemoLogin('demo@depresso.ai', 'demo123')}
+                    className="py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-950/80 hover:border-violet-500/50 text-[11px] font-medium text-slate-200 transition-colors disabled:opacity-50"
+                  >
+                    Fill Demo User
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => fillDemoLogin('alex.wellness@depresso.ai', 'alex123')}
+                    className="py-2 px-2.5 rounded-lg border border-slate-700 bg-slate-950/80 hover:border-violet-500/50 text-[11px] font-medium text-slate-200 transition-colors disabled:opacity-50"
+                  >
+                    Fill Alex Preset
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleInstantDemoLogin}
+                  className="w-full py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-teal-300 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  1-Click Demo Sign In
+                </button>
+              </div>
             </form>
           )}
 
@@ -504,6 +581,22 @@ export const Login: React.FC = () => {
               <button type="submit" disabled={busy || (isPhoneSignup && !phoneVerificationToken)} className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-teal-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-violet-500/20 transition-all disabled:opacity-50">
                 {busy ? 'Creating account…' : <>Create Account <UserCheck className="w-4 h-4" /></>}
               </button>
+
+              <div className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-3 flex items-center justify-between gap-2">
+                <div className="text-[11px] text-slate-300">
+                  <span className="font-semibold text-violet-200 block">Testing Sign Up?</span>
+                  <span className="text-[10px] text-slate-400">Auto-fill a test {signupMethod === 'email' ? 'email' : 'number'} &amp; password</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={fillDemoSignup}
+                  className="shrink-0 py-2 px-3 rounded-lg border border-slate-700 bg-slate-950/80 hover:border-teal-500/50 text-[11px] font-semibold text-teal-300 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Fill Demo Data
+                </button>
+              </div>
             </form>
           )}
 
